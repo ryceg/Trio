@@ -20,9 +20,10 @@ enum CarbEntryMutationError: Error, Equatable {
     case invalidReplacementID
 }
 
-/// Deletes and replaces a meal family (root plus FPU carb equivalents) in Core Data, Nightscout, Apple Health and Tidepool.
+/// Deletes and replaces a meal family (root plus FPU carb equivalents) in Core Data, Nightscout, Nocturne, Apple Health and Tidepool.
 /// Core Data changes run one mutation at a time and finish before any remote call, so COB never waits on the network.
-/// Remote deletes and uploads are awaited before returning. Callers run `determineBasalSync()` afterwards.
+/// Remote deletes and uploads are awaited before returning, except Nocturne's, which run in the background.
+/// Callers run `determineBasalSync()` afterwards.
 /// Returned failure messages are Nightscout delete failures; the list is empty when Nightscout succeeded or is not configured.
 protocol CarbEntryMutationService {
     func deleteMeal(rootObjectID: NSManagedObjectID) async throws -> [String]
@@ -34,6 +35,7 @@ protocol CarbEntryMutationService {
 final class BaseCarbEntryMutationService: CarbEntryMutationService, Injectable {
     @Injected() private var carbsStorage: CarbsStorage!
     @Injected() private var nightscoutManager: NightscoutManager!
+    @Injected() private var nocturneManager: NocturneManager!
     @Injected() private var healthkitManager: HealthKitManager!
     @Injected() private var tidepoolManager: TidepoolManager!
 
@@ -132,6 +134,8 @@ final class BaseCarbEntryMutationService: CarbEntryMutationService, Injectable {
             at: snapshot.date,
             enteredBy: CarbsEntry.local
         )
+        // Carb equivalents never reach Nocturne; the meal record carries its fat and protein.
+        nocturneManager.deleteCarbs(withSyncIdentifier: snapshot.id)
 
         return failures
     }

@@ -53,6 +53,18 @@ extension NSPredicate {
         )
     }
 
+    /// Meals only, including fat and protein only meals. The carb equivalents Trio derives
+    /// from fat and protein are its own absorption model; uploaded, they would count as carbs
+    /// in Nocturne's carbs on board. The meal carries its fat and protein instead.
+    static var carbsNotYetUploadedToNocturne: NSPredicate {
+        NSPredicate(
+            format: "date >= %@ AND isUploadedToNocturne == %@ AND isFPU == %@ AND (carbs > 0 OR fat > 0 OR protein > 0)",
+            Date.oneDayAgo as NSDate,
+            false as NSNumber,
+            false as NSNumber
+        )
+    }
+
     static var fpusNotYetUploadedToNightscout: NSPredicate {
         let date = Date.oneDayAgo
         return NSPredicate(

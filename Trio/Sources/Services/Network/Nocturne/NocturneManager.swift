@@ -7,6 +7,12 @@ protocol NocturneManager: AnyObject {
     /// Requests uploads of everything pending in `pipelines`. Safe to call from anywhere;
     /// bursts of requests coalesce.
     func requestUpload(_ pipelines: [NocturneUploadPipeline])
+
+    /// Deletes the carb intake uploaded for the meal row with this identifier, in the
+    /// background: returns at once, so no local change waits on Nocturne. The delete runs
+    /// after any carbs upload in flight, so that upload cannot restore the record afterwards.
+    /// Failures are logged, not retried.
+    func deleteCarbs(withSyncIdentifier id: UUID)
 }
 
 extension Foundation.Notification.Name {
@@ -35,6 +41,7 @@ final class BaseNocturneManager: NocturneManager, Injectable {
     private var triggers: [NocturneUploadTrigger] = []
 
     private let glucoseUploader = NocturneGlucoseUploader(makeContext: { CoreDataStack.shared.newTaskContext() })
+    private let carbsUploader = NocturneCarbsUploader(makeContext: { CoreDataStack.shared.newTaskContext() })
 
     init(resolver: Resolver) {
         injectServices(resolver)
@@ -66,6 +73,19 @@ final class BaseNocturneManager: NocturneManager, Injectable {
         }
     }
 
+    func deleteCarbs(withSyncIdentifier id: UUID) {
+        guard let site, let uploadSerializer else { return }
+        Task(priority: .utility) {
+            await uploadSerializer.run(.carbs)
+            do {
+                try await NocturneCarbsUploader.deleteCarbIntake(withSyncIdentifier: id, from: site)
+                debug(.nocturne, "Deleted carb intake from Nocturne")
+            } catch {
+                warning(.nocturne, "Deleting carb intake from Nocturne failed", error: NocturneError(error))
+            }
+        }
+    }
+
     /// Uploads whatever is pending once a site is connected, starting the upload triggers the
     /// first time. Runs on the main queue, which the triggers' view context requires.
     private func startIfConnected() {
@@ -79,7 +99,8 @@ final class BaseNocturneManager: NocturneManager, Injectable {
     private func startTriggers() {
         let viewContext = CoreDataStack.shared.persistentContainer.viewContext
         let pendingRows: [(entity: NSManagedObject.Type, predicate: NSPredicate, sortKey: String, pipeline: NocturneUploadPipeline)] = [
-            (GlucoseStored.self, .glucoseNotYetUploadedToNocturne, #keyPath(GlucoseStored.date), .glucose)
+            (GlucoseStored.self, .glucoseNotYetUploadedToNocturne, #keyPath(GlucoseStored.date), .glucose),
+            (CarbEntryStored.self, .carbsNotYetUploadedToNocturne, #keyPath(CarbEntryStored.date), .carbs)
         ]
         triggers = pendingRows.map { rows in
             NocturneUploadTrigger(
@@ -115,6 +136,9 @@ final class BaseNocturneManager: NocturneManager, Injectable {
             case .glucose:
                 let count = try await glucoseUploader.upload(to: site)
                 if count > 0 { info(.nocturne, "Uploaded \(count) glucose readings to Nocturne") }
+            case .carbs:
+                let count = try await carbsUploader.upload(to: site)
+                if count > 0 { info(.nocturne, "Uploaded \(count) carb entries to Nocturne") }
             }
         } catch {
             warning(.nocturne, "Nocturne \(pipeline) upload failed", error: NocturneError(error))
