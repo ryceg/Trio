@@ -442,6 +442,15 @@ enum SettingItems {
             ],
             path: ["Services", "Nightscout", "Fetch and Remote Control"]
         ),
+        SettingItem(
+            title: "Nocturne",
+            view: .nocturneConfig,
+            searchContents: [
+                "Connect to Nocturne",
+                "API token"
+            ],
+            path: ["Services", "Nocturne"]
+        ),
         SettingItem(title: "Tidepool", view: .serviceSettings, path: ["Services"]),
         SettingItem(title: "Apple Health", view: .healthkit, path: ["Services"])
     ]

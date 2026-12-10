@@ -285,6 +285,10 @@ final class LogExport: Injectable {
                 url: keychain.getValue(String.self, forKey: NightscoutConfig.Config.urlKey),
                 secret: keychain.getValue(String.self, forKey: NightscoutConfig.Config.secretKey)
             )
+            values.addNocturne(
+                url: keychain.getValue(String.self, forKey: NocturneConfig.Config.urlKey),
+                token: keychain.getValue(String.self, forKey: NocturneConfig.Config.tokenKey)
+            )
             values.addTrioIdentifiers()
         }
         values.add(tidepool: tidepoolManager?.getTidepoolServiceUI() as? TidepoolService)

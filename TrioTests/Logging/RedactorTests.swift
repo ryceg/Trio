@@ -36,6 +36,19 @@ import Testing
         }
     }
 
+    @Test("Nocturne address, host and token are replaced") func nocturne() {
+        let token = "noc_synthetic0001"
+        let redactor = Self.redactor { $0.addNocturne(url: "https://alice.nocturne.example.test/", token: token) }
+        let cases = [
+            ("POST https://alice.nocturne.example.test/api/v4/glucose/sensor", "POST <nocturne-url>/api/v4/glucose/sensor"),
+            ("host alice.nocturne.example.test unreachable", "host <nocturne-host> unreachable"),
+            ("Authorization: Bearer \(token)", "Authorization: Bearer <nocturne-token>")
+        ]
+        for (input, expected) in cases {
+            #expect(redactor.redact(input) == expected)
+        }
+    }
+
     @Test("Trio's own identifiers are replaced") func trioIdentifiers() throws {
         let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
         defaults.set("synthetic-remote-secret", forKey: "trioRemoteControlSharedSecret")
