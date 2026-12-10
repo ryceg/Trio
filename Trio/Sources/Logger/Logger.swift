@@ -69,6 +69,7 @@ enum Logger {
         case bolus
         case treatments
         case nightscout
+        case nocturne
         case tidepool
         case remote
         case healthKit

@@ -116,6 +116,15 @@ struct SensitiveValues {
         }
     }
 
+    mutating func addNocturne(url: String?, token: String?) {
+        if let url = url?.trimmingCharacters(in: .whitespacesAndNewlines), !url.isEmpty {
+            add(url.hasSuffix("/") ? String(url.dropLast()) : url, .nocturneURL)
+            add(URL(string: url)?.host, .nocturneHost)
+        }
+        // Nocturne requests carry the token as is, in the Authorization header
+        add(token, .nocturneToken)
+    }
+
     mutating func addTrioIdentifiers(defaults: UserDefaults = .standard) {
         add(defaults.string(forKey: "trioRemoteControlSharedSecret"), .remoteSecret)
         add(defaults.string(forKey: "deviceToken"), .pushToken)

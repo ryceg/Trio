@@ -5,6 +5,9 @@ final class Redactor {
         case nightscoutURL = "nightscout-url"
         case nightscoutHost = "nightscout-host"
         case apiSecret = "api-secret"
+        case nocturneURL = "nocturne-url"
+        case nocturneHost = "nocturne-host"
+        case nocturneToken = "nocturne-token"
         case remoteSecret = "remote-secret"
         case pushToken = "push-token"
         case installID = "install-id"
@@ -23,6 +26,9 @@ final class Redactor {
                  .installID,
                  .nightscoutHost,
                  .nightscoutURL,
+                 .nocturneHost,
+                 .nocturneToken,
+                 .nocturneURL,
                  .pushToken,
                  .remoteSecret: return true
             default: return false
