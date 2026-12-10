@@ -9,9 +9,9 @@ protocol NocturneManager: AnyObject {
     /// bursts of requests coalesce.
     func requestUpload(_ pipelines: [NocturneUploadPipeline])
 
-    /// Deletes the carb intake uploaded for the meal row with this identifier, in the
+    /// Deletes the carb intake and note uploaded for the meal row with this identifier, in the
     /// background: returns at once, so no local change waits on Nocturne. The delete runs
-    /// after any carbs upload in flight, so that upload cannot restore the record afterwards.
+    /// after any carbs upload in flight, so that upload cannot restore the records afterwards.
     /// Failures are logged, not retried.
     func deleteCarbs(withSyncIdentifier id: UUID)
 
@@ -115,7 +115,7 @@ final class BaseNocturneManager: NocturneManager, Injectable {
     }
 
     func deleteCarbs(withSyncIdentifier id: UUID) {
-        delete("carb intake", after: .carbs) { site in
+        delete("meal", after: .carbs) { site in
             try await NocturneCarbsUploader.deleteCarbIntake(withSyncIdentifier: id, from: site)
         }
     }

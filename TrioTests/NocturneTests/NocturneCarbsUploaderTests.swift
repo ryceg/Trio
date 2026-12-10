@@ -21,6 +21,7 @@ import Testing
         protein: Double = 0,
         at date: Date = Date(),
         isFPU: Bool = false,
+        note: String? = nil,
         id: UUID? = UUID()
     ) async throws -> UUID? {
         let context = stack.newTaskContext()
@@ -32,6 +33,7 @@ import Testing
             row.fat = fat
             row.protein = protein
             row.isFPU = isFPU
+            row.note = note
             try context.save()
         }
         return id
@@ -111,6 +113,39 @@ import Testing
         #expect(try await uploader.pending().objectIDs.isEmpty)
     }
 
+    @Test("A meal's note becomes a note under the meal's identifier") func mapsNote() async throws {
+        let date = Date().addingTimeInterval(-600)
+        let id = try await insertCarbs(45, at: date, note: " Pizza \n")
+
+        let note = try #require(try await uploader.pending().notes.first)
+
+        #expect(note.syncIdentifier == id?.uuidString)
+        #expect(note.text == "Pizza")
+        #expect(note.eventType == "Note")
+        #expect(note.dataSource == NocturneRecord.dataSource)
+        #expect(note.app == NocturneRecord.app)
+        #expect(note.timestamp == date)
+        #expect(note.utcOffset == NocturneRecord.utcOffset(at: date))
+    }
+
+    @Test("A meal without a note, or with only whitespace, sends no note") func noNoteWithoutText() async throws {
+        try await insertCarbs(30)
+        try await insertCarbs(20, note: "  ")
+
+        let pending = try await uploader.pending()
+
+        #expect(pending.carbIntakes.count == 2)
+        #expect(pending.notes.isEmpty)
+    }
+
+    @Test("A note longer than Nocturne accepts is cut to the limit") func longNoteIsCut() async throws {
+        try await insertCarbs(30, note: String(repeating: "a", count: NocturneCarbsUploader.noteLengthLimit + 5))
+
+        let note = try #require(try await uploader.pending().notes.first)
+
+        #expect(note.text?.count == NocturneCarbsUploader.noteLengthLimit)
+    }
+
     @Test("A meal without an identifier is pending but becomes no record") func mealWithoutIdentifier() async throws {
         try await insertCarbs(30, id: nil)
 
@@ -118,5 +153,6 @@ import Testing
 
         #expect(pending.objectIDs.count == 1)
         #expect(pending.carbIntakes.isEmpty)
+        #expect(pending.notes.isEmpty)
     }
 }
