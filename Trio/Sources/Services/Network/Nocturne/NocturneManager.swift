@@ -17,6 +17,10 @@ protocol NocturneManager: AnyObject {
     /// Deletes the bolus uploaded for the pump event row with this identifier, in the
     /// background, after any pump history upload in flight. Failures are logged, not retried.
     func deleteBolus(withSyncIdentifier id: String)
+
+    /// Deletes the records uploaded for pump events the pump withdrew, in the background, after
+    /// any pump history upload in flight. Failures are logged, not retried.
+    func deleteWithdrawnPumpEvents(_ events: [WithdrawnPumpEvent])
 }
 
 extension Foundation.Notification.Name {
@@ -87,6 +91,20 @@ final class BaseNocturneManager: NocturneManager, Injectable {
     func deleteBolus(withSyncIdentifier id: String) {
         delete("bolus", after: .pumpHistory) { site in
             try await NocturnePumpHistoryUploader.deleteBolus(withSyncIdentifier: id, from: site)
+        }
+    }
+
+    func deleteWithdrawnPumpEvents(_ events: [WithdrawnPumpEvent]) {
+        delete("\(events.count) withdrawn pump events", after: .pumpHistory) { site in
+            var firstError: Error?
+            for event in events {
+                do {
+                    try await NocturnePumpHistoryUploader.delete(event, from: site)
+                } catch {
+                    firstError = firstError ?? error
+                }
+            }
+            if let firstError { throw firstError }
         }
     }
 

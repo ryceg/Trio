@@ -577,20 +577,26 @@ extension BaseDeviceDataManager: PumpManagerDelegate {
                     return $0.dose?.unitsPerHour ?? 0 <= Double(settingsManager.pumpSettings.maxBasal)
                 }
                 debug(.pump, "Storing \(events.count) new pump events")
-                let purgedUploadedIds = try await pumpHistoryStorage.storePumpEvents(
+                let withdrawnEvents = try await pumpHistoryStorage.storePumpEvents(
                     events,
                     replacePendingEvents: replacePendingEvents
                 )
                 lastEventDate = events.last?.date
                 completion(nil)
                 // the pump withdrew these events; remove their NS treatments
-                if !purgedUploadedIds.isEmpty, let nightscoutManager = resolver?.resolve(NightscoutManager.self) {
+                let nightscoutIDs = withdrawnEvents.filter(\.isUploadedToNightscout).map(\.id)
+                if !nightscoutIDs.isEmpty, let nightscoutManager = resolver?.resolve(NightscoutManager.self) {
                     // detached: remote cleanup must not delay the next event batch
                     Task {
-                        for id in purgedUploadedIds {
+                        for id in nightscoutIDs {
                             await nightscoutManager.deleteInsulin(withID: id)
                         }
                     }
+                }
+                // and their Nocturne records, whatever the row's Nocturne flag: a pump revision
+                // resets the flag while Nocturne still holds the earlier record
+                if !withdrawnEvents.isEmpty, let nocturneManager = resolver?.resolve(NocturneManager.self) {
+                    nocturneManager.deleteWithdrawnPumpEvents(withdrawnEvents)
                 }
             } catch {
                 warning(.storage, "Storing pump events failed", error: error)

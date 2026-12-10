@@ -9,12 +9,21 @@ protocol PumpHistoryObserver {
     func pumpHistoryDidUpdate(_ events: [PumpHistoryEvent])
 }
 
+/// A mutable pump event that a complete pending report no longer contained, and that was
+/// purged from storage.
+struct WithdrawnPumpEvent: Equatable, Sendable {
+    let id: String
+    let type: PumpEventStored.EventType?
+    let timestamp: Date?
+    let isUploadedToNightscout: Bool
+}
+
 protocol PumpHistoryStorage {
     var updatePublisher: AnyPublisher<Void, Never> { get }
     func getPumpHistory() async throws -> [PumpHistoryEvent]
-    /// Returns the ids of purged events that were already uploaded to NS,
-    /// so the caller can delete the now-withdrawn treatments remotely.
-    @discardableResult func storePumpEvents(_ events: [NewPumpEvent], replacePendingEvents: Bool) async throws -> [String]
+    /// Returns the purged events, so the caller can delete the now-withdrawn records remotely.
+    @discardableResult func storePumpEvents(_ events: [NewPumpEvent], replacePendingEvents: Bool) async throws
+        -> [WithdrawnPumpEvent]
     func storeExternalInsulinEvent(amount: Decimal, timestamp: Date) async
     func getPumpHistoryNotYetUploadedToNightscout() async throws -> [NightscoutTreatment]
     func getPumpHistoryNotYetUploadedToHealth() async throws -> [PumpHistoryEvent]
@@ -60,7 +69,9 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
         ).map { Decimal($0) as NSDecimalNumber }
     }
 
-    @discardableResult func storePumpEvents(_ events: [NewPumpEvent], replacePendingEvents: Bool) async throws -> [String] {
+    @discardableResult func storePumpEvents(_ events: [NewPumpEvent], replacePendingEvents: Bool) async throws
+        -> [WithdrawnPumpEvent]
+    {
         let context = makeContext()
         context.name = "storePumpEvents"
         // on constraint conflicts the persisted row wins: finalized rows never change
@@ -192,7 +203,7 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
 
             // Mutable rows are the pump's assertions (LoopKit contract): a
             // complete pending report supersedes any it no longer contains.
-            var purgedUploadedIds: [String] = []
+            var withdrawnEvents: [WithdrawnPumpEvent] = []
             if replacePendingEvents {
                 let request = PumpEventStored.fetchRequest() as NSFetchRequest<PumpEventStored>
                 request.predicate = NSPredicate(format: "isMutable == YES")
@@ -201,15 +212,20 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
                         .storage,
                         "Purging stale pending pump event \(orphan.syncIdentifier ?? orphan.id ?? "-") (\(orphan.type ?? "?")), uploaded to Nightscout: \(orphan.isUploadedToNS)"
                     )
-                    if orphan.isUploadedToNS, let id = orphan.id {
-                        purgedUploadedIds.append(id)
+                    if let id = orphan.id {
+                        withdrawnEvents.append(WithdrawnPumpEvent(
+                            id: id,
+                            type: orphan.type.flatMap(PumpEventStored.EventType.init(rawValue:)),
+                            timestamp: orphan.timestamp,
+                            isUploadedToNightscout: orphan.isUploadedToNS
+                        ))
                     }
                     context.delete(orphan)
                 }
             }
 
             do {
-                guard context.hasChanges else { return purgedUploadedIds }
+                guard context.hasChanges else { return withdrawnEvents }
                 try context.save()
 
                 self.updateSubject.send(())
@@ -218,7 +234,7 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
                 warning(.storage, "Storing pump events failed", error: error)
                 throw error
             }
-            return purgedUploadedIds
+            return withdrawnEvents
         }
     }
 
