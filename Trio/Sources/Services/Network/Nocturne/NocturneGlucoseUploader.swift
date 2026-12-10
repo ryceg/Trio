@@ -58,6 +58,48 @@ struct NocturneGlucoseUploader {
         return pending.sensorGlucose.count + pending.bgChecks.count
     }
 
+    /// Deletes the record uploaded for the reading with this identifier: a BG check for a
+    /// manual reading, sensor glucose otherwise. Nocturne deletes both only by its own id.
+    static func deleteReading(
+        withSyncIdentifier id: UUID,
+        at date: Date,
+        isManual: Bool,
+        from site: NocturneSite
+    ) async throws {
+        let configuration = site.apiConfiguration
+        if isManual {
+            try await NocturneDeletion.delete(
+                syncIdentifier: id.uuidString,
+                near: date,
+                list: { from, to in
+                    try await BGCheckAPI.bGCheckGetAll(
+                        from: from,
+                        to: to,
+                        limit: 100,
+                        source: NocturneRecord.dataSource,
+                        apiConfiguration: configuration
+                    ).data ?? []
+                },
+                delete: { recordID in try await BGCheckAPI.bGCheckDelete(id: recordID, apiConfiguration: configuration) }
+            )
+        } else {
+            try await NocturneDeletion.delete(
+                syncIdentifier: id.uuidString,
+                near: date,
+                list: { from, to in
+                    try await SensorGlucoseAPI.sensorGlucoseGetAll(
+                        from: from,
+                        to: to,
+                        limit: 100,
+                        source: NocturneRecord.dataSource,
+                        apiConfiguration: configuration
+                    ).data ?? []
+                },
+                delete: { recordID in try await SensorGlucoseAPI.sensorGlucoseDelete(id: recordID, apiConfiguration: configuration) }
+            )
+        }
+    }
+
     static func sensorGlucose(from row: GlucoseStored) -> UpsertSensorGlucoseRequest? {
         guard let id = row.id, let date = row.date else { return nil }
         return UpsertSensorGlucoseRequest(
