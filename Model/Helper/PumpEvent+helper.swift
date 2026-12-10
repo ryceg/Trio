@@ -139,6 +139,16 @@ extension NSPredicate {
         )
     }
 
+    // Mutable rows upload immediately, as for Nightscout. Nocturne updates its record in
+    // place, so a pump revising the row resets the flag and the next run re-uploads it.
+    static var pumpEventsNotYetUploadedToNocturne: NSPredicate {
+        NSPredicate(
+            format: "timestamp >= %@ AND isUploadedToNocturne == %@ AND \(notScheduledBasal)",
+            Date.oneDayAgo as NSDate,
+            false as NSNumber
+        )
+    }
+
     static var pumpEventsNotYetUploadedToHealth: NSPredicate {
         let date = Date.oneDayAgo
         return NSPredicate(

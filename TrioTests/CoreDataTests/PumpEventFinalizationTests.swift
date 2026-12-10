@@ -219,6 +219,62 @@ import Testing
         #expect(events.first?.isUploadedToNS == true, "Unchanged finalization must not re-upload")
     }
 
+    @Test("Revising an uploaded temp basal resets the Nocturne upload flag") func testRevisionResetsNocturneFlag() async throws {
+        let start = Date().addingTimeInterval(-20.minutes.timeInterval)
+
+        try await storage.storePumpEvents(
+            [tempBasalEvent(
+                start: start,
+                end: start.addingTimeInterval(30.minutes.timeInterval),
+                rate: 1.0,
+                syncIdentifier: "tbr-nocturne",
+                isMutable: true
+            )],
+            replacePendingEvents: false
+        )
+        try await testContext.perform {
+            let rows = try testContext.fetch(PumpEventStored.fetchRequest())
+            rows.forEach { $0.isUploadedToNocturne = true }
+            try testContext.save()
+        }
+        // cancelled early
+        try await storage.storePumpEvents(
+            [tempBasalEvent(
+                start: start,
+                end: start.addingTimeInterval(10.minutes.timeInterval),
+                rate: 1.0,
+                syncIdentifier: "tbr-nocturne",
+                isMutable: false
+            )],
+            replacePendingEvents: false
+        )
+
+        let events = try await fetchAllEvents()
+        #expect(events.first?.isUploadedToNocturne == false, "A changed record must re-upload so Nocturne updates it")
+    }
+
+    @Test("Finalizing an uploaded bolus without changes keeps the Nocturne upload flag") func testUnchangedFinalizationKeepsNocturneFlag(
+    ) async throws {
+        let date = Date().addingTimeInterval(-5.minutes.timeInterval)
+
+        try await storage.storePumpEvents(
+            [bolusEvent(date: date, units: 1.5, syncIdentifier: "bolus-nocturne", isMutable: true)],
+            replacePendingEvents: false
+        )
+        try await testContext.perform {
+            let rows = try testContext.fetch(PumpEventStored.fetchRequest())
+            rows.forEach { $0.isUploadedToNocturne = true }
+            try testContext.save()
+        }
+        try await storage.storePumpEvents(
+            [bolusEvent(date: date, units: 1.5, deliveredUnits: 1.5, syncIdentifier: "bolus-nocturne", isMutable: false)],
+            replacePendingEvents: false
+        )
+
+        let events = try await fetchAllEvents()
+        #expect(events.first?.isUploadedToNocturne == true, "An unchanged record must not re-upload")
+    }
+
     @Test("Insulin model snapshot is stored per event") func testInsulinSnapshotStored() async throws {
         let date = Date().addingTimeInterval(-5.minutes.timeInterval)
 

@@ -246,6 +246,14 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
     /// values changed on an already-uploaded row, the upload flag resets and
     /// the re-POST replaces the NS document in place.
     private func updateMutablePumpEvent(_ event: PumpEventStored, with dose: DoseEntry) {
+        // Nocturne updates its record in place too: re-upload whenever the record would change.
+        let nocturneRecord = event.nocturneRecord
+        defer {
+            if event.nocturneRecord != nocturneRecord {
+                event.isUploadedToNocturne = false
+            }
+        }
+
         switch event.type {
         case PumpEventStored.EventType.bolus.rawValue:
             guard let bolus = event.bolus else { return }

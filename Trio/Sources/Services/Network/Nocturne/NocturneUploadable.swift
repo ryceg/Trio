@@ -7,6 +7,7 @@ protocol NocturneUploadable: NSManagedObject {
 
 extension GlucoseStored: NocturneUploadable {}
 extension CarbEntryStored: NocturneUploadable {}
+extension PumpEventStored: NocturneUploadable {}
 
 enum NocturneUploadMarker {
     /// Marks the rows uploaded. Skips rows deleted since they were read, and rows for which

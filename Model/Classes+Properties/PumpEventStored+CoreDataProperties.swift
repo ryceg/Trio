@@ -12,6 +12,7 @@ public extension PumpEventStored {
     @NSManaged var isMutable: Bool
     @NSManaged var isUploadedToNS: Bool
     @NSManaged var isUploadedToHealth: Bool
+    @NSManaged var isUploadedToNocturne: Bool
     @NSManaged var isUploadedToTidepool: Bool
     @NSManaged var note: String?
     @NSManaged var peakTime: NSDecimalNumber?

@@ -14,6 +14,10 @@ enum NocturneRecord {
     /// to repeat when a poor connection drops it.
     static let bulkLimit = 500
 
+    /// The `patientDeviceId` that tells Nocturne a record came from no registered device, which
+    /// also stops Nocturne attributing it to one.
+    static let noRegisteredDevice = "00000000-0000-0000-0000-000000000000"
+
     /// The offset of local time at `date`, in minutes, which Nocturne uses to show local time.
     static func utcOffset(at date: Date, in timeZone: TimeZone = .current) -> Int {
         timeZone.secondsFromGMT(for: date) / 60
