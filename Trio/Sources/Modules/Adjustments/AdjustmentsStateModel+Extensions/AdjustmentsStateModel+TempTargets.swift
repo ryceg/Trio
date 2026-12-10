@@ -254,6 +254,7 @@ extension Adjustments.StateModel {
             tempTargetToEnact.enabled = true
             tempTargetToEnact.date = Date()
             tempTargetToEnact.isUploadedToNS = false
+            tempTargetToEnact.isUploadedToNocturne = false
             isTempTargetEnabled = true
             if viewContext.hasChanges {
                 try viewContext.save()

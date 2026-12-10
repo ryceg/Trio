@@ -189,6 +189,7 @@ final class BaseAdjustmentManager: AdjustmentManager, Injectable, @unchecked Sen
                 target.enabled = true
                 target.date = now
                 target.isUploadedToNS = false
+                target.isUploadedToNocturne = false
                 started = AdjustmentSummary(row: target, startDate: now, endDate: nil)
             }
 
@@ -264,6 +265,7 @@ final class BaseAdjustmentManager: AdjustmentManager, Injectable, @unchecked Sen
                 target.enabled = true
                 target.date = now
                 target.isUploadedToNS = false
+                target.isUploadedToNocturne = false
                 started = AdjustmentSummary(row: target, startDate: now, endDate: nil)
                 orefTarget = self.orefTempTarget(for: target, at: now)
             } else {

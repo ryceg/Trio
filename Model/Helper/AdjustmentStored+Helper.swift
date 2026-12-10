@@ -11,4 +11,21 @@ extension NSPredicate {
             false as NSNumber
         )
     }
+
+    static var activeAdjustmentNotYetUploadedToNocturne: NSPredicate {
+        NSPredicate(
+            format: "date >= %@ AND enabled == %@ AND isUploadedToNocturne == %@",
+            Date.oneDayAgo as NSDate,
+            true as NSNumber,
+            false as NSNumber
+        )
+    }
+
+    static var adjustmentRunsNotYetUploadedToNocturne: NSPredicate {
+        NSPredicate(
+            format: "endDate >= %@ AND isUploadedToNocturne == %@",
+            Date.oneDayAgo as NSDate,
+            false as NSNumber
+        )
+    }
 }

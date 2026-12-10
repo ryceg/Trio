@@ -9,6 +9,10 @@ extension GlucoseStored: NocturneUploadable {}
 extension CarbEntryStored: NocturneUploadable {}
 extension PumpEventStored: NocturneUploadable {}
 extension OrefDetermination: NocturneUploadable {}
+extension OverrideStored: NocturneUploadable {}
+extension OverrideRunStored: NocturneUploadable {}
+extension TempTargetStored: NocturneUploadable {}
+extension TempTargetRunStored: NocturneUploadable {}
 
 enum NocturneUploadMarker {
     /// Marks the rows uploaded. Skips rows deleted since they were read, and rows for which

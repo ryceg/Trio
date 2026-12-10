@@ -5,4 +5,5 @@ enum NocturneUploadPipeline: CaseIterable, Sendable {
     case carbs
     case pumpHistory
     case deviceStatus
+    case adjustments
 }

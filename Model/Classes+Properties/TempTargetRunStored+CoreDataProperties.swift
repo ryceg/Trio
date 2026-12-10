@@ -8,6 +8,7 @@ public extension TempTargetRunStored {
 
     @NSManaged var endDate: Date?
     @NSManaged var id: UUID?
+    @NSManaged var isUploadedToNocturne: Bool
     @NSManaged var isUploadedToNS: Bool
     @NSManaged var name: String?
     @NSManaged var startDate: Date?
