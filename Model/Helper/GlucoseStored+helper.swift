@@ -87,6 +87,10 @@ extension NSPredicate {
         return NSPredicate(format: "date >= %@ AND isUploadedToNS == %@", date as NSDate, false as NSNumber)
     }
 
+    static var glucoseNotYetUploadedToNocturne: NSPredicate {
+        NSPredicate(format: "date >= %@ AND isUploadedToNocturne == %@", Date.oneDayAgo as NSDate, false as NSNumber)
+    }
+
     static var glucoseNotYetUploadedToHealth: NSPredicate {
         let date = Date.oneDayAgo
         return NSPredicate(format: "date >= %@ AND isUploadedToHealth == %@", date as NSDate, false as NSNumber)

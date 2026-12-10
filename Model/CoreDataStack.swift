@@ -37,7 +37,12 @@ class CoreDataStack: ObservableObject {
         contentChangeSubject.eraseToAnyPublisher()
     }
 
-    private static let uploadFlags: Set<String> = ["isUploadedToNS", "isUploadedToHealth", "isUploadedToTidepool"]
+    private static let uploadFlags: Set<String> = [
+        "isUploadedToNS",
+        "isUploadedToHealth",
+        "isUploadedToTidepool",
+        "isUploadedToNocturne"
+    ]
 
     private init(inMemory: Bool = false) {
         self.inMemory = inMemory
