@@ -2,6 +2,7 @@ import Combine
 import CoreData
 import Foundation
 import Swinject
+import UIKit
 
 protocol NocturneManager: AnyObject {
     /// Requests uploads of everything pending in `pipelines`. Safe to call from anywhere;
@@ -42,6 +43,7 @@ final class BaseNocturneManager: NocturneManager, Injectable {
     @Injected() private var keychain: Keychain!
     @Injected() private var reachabilityManager: ReachabilityManager!
     @Injected() private var apsManager: APSManager!
+    @Injected() private var pumpStatusStorage: PumpStatusStorage!
 
     private var uploadSerializer: UploadSerializer<NocturneUploadPipeline>!
     private var subscriptions = Set<AnyCancellable>()
@@ -173,6 +175,24 @@ final class BaseNocturneManager: NocturneManager, Injectable {
             .store(in: &subscriptions)
     }
 
+    /// How recent a loop cycle must be for the current pump and phone state to be its own.
+    private static let currentCycleWindow: TimeInterval = 10 * 60
+
+    @MainActor private func currentDeviceState(delivery: PumpStatus?) -> NocturneDeviceState {
+        let phone = UIDevice.current
+        // -1 while battery monitoring is off
+        let batteryLevel = phone.batteryLevel
+        let pumpManager = apsManager.pumpManager
+        return NocturneDeviceState(
+            pump: pumpManager.flatMap { pumpManager in
+                delivery.map { NocturneDeviceState.Pump(status: pumpManager.status, reservoir: pumpManager.currentReservoir, delivery: $0) }
+            },
+            phoneModel: phone.getDeviceId,
+            phoneBatteryPercent: batteryLevel < 0 ? nil : Int((batteryLevel * 100).rounded()),
+            phoneIsCharging: batteryLevel < 0 ? nil : [.charging, .full].contains(phone.batteryState)
+        )
+    }
+
     /// Runs inside the serializer, one run per pipeline at a time.
     private func performUpload(for pipeline: NocturneUploadPipeline) async {
         guard let site else { return }
@@ -193,8 +213,21 @@ final class BaseNocturneManager: NocturneManager, Injectable {
                 let count = try await pumpHistoryUploader.upload(to: site)
                 if count > 0 { info(.nocturne, "Uploaded \(count) pump events to Nocturne") }
             case .deviceStatus:
-                let count = try await apsSnapshotUploader.upload(to: site)
-                if count > 0 { info(.nocturne, "Uploaded \(count) loop decisions to Nocturne") }
+                let snapshots = try await apsSnapshotUploader.upload(to: site)
+                if !snapshots.isEmpty { info(.nocturne, "Uploaded \(snapshots.count) loop decisions to Nocturne") }
+                // The pump and phone as they are now belong only with a cycle that just ran.
+                if let latest = snapshots.last, let id = latest.syncIdentifier, let timestamp = latest.timestamp,
+                   Date().timeIntervalSince(timestamp) < Self.currentCycleWindow
+                {
+                    // The cycle's loop decisions are marked uploaded by now, so a failure here is
+                    // its own: these snapshots are not retried, and the next cycle sends fresh ones.
+                    do {
+                        let delivery = await PumpStatus.forUpload(pumpManager: apsManager.pumpManager, storage: pumpStatusStorage)
+                        try await currentDeviceState(delivery: delivery).upload(ofCycle: id, to: site)
+                    } catch {
+                        warning(.nocturne, "Nocturne pump and phone status upload failed", error: NocturneError(error))
+                    }
+                }
             }
         } catch {
             warning(.nocturne, "Nocturne \(pipeline) upload failed", error: NocturneError(error))
