@@ -95,10 +95,10 @@ struct NocturneApsSnapshotUploader {
         return pending
     }
 
-    /// - Returns: The number of snapshots uploaded.
-    func upload(to site: NocturneSite) async throws -> Int {
+    /// - Returns: The snapshots uploaded, oldest first.
+    func upload(to site: NocturneSite) async throws -> [UpsertApsSnapshotRequest] {
         let pending = try await pending()
-        guard !pending.revisions.isEmpty else { return 0 }
+        guard !pending.revisions.isEmpty else { return [] }
 
         for chunk in pending.snapshots.chunks(ofCount: Self.bulkLimit) {
             _ = try await ApsSnapshotAPI.apsSnapshotCreateApsSnapshots(
@@ -108,7 +108,7 @@ struct NocturneApsSnapshotUploader {
         }
 
         try await markUploaded(pending)
-        return pending.snapshots.count
+        return pending.snapshots
     }
 
     /// Marks the pending rows uploaded, except any the loop updated while their upload was in
