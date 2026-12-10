@@ -51,8 +51,13 @@ final class BaseNocturneManager: NocturneManager, Injectable {
     private let glucoseUploader = NocturneGlucoseUploader(makeContext: { CoreDataStack.shared.newTaskContext() })
     private let carbsUploader = NocturneCarbsUploader(makeContext: { CoreDataStack.shared.newTaskContext() })
     private let pumpHistoryUploader = NocturnePumpHistoryUploader(makeContext: { CoreDataStack.shared.newTaskContext() })
+    private let apsSnapshotUploader: NocturneApsSnapshotUploader
 
     init(resolver: Resolver) {
+        apsSnapshotUploader = NocturneApsSnapshotUploader(
+            makeContext: { CoreDataStack.shared.newTaskContext() },
+            determinationStorage: resolver.resolve(DeterminationStorage.self)!
+        )
         injectServices(resolver)
 
         uploadSerializer = UploadSerializer { [weak self] pipeline in
@@ -144,7 +149,8 @@ final class BaseNocturneManager: NocturneManager, Injectable {
         let pendingRows: [(entity: NSManagedObject.Type, predicate: NSPredicate, sortKey: String, pipeline: NocturneUploadPipeline)] = [
             (GlucoseStored.self, .glucoseNotYetUploadedToNocturne, #keyPath(GlucoseStored.date), .glucose),
             (CarbEntryStored.self, .carbsNotYetUploadedToNocturne, #keyPath(CarbEntryStored.date), .carbs),
-            (PumpEventStored.self, .pumpEventsNotYetUploadedToNocturne, #keyPath(PumpEventStored.timestamp), .pumpHistory)
+            (PumpEventStored.self, .pumpEventsNotYetUploadedToNocturne, #keyPath(PumpEventStored.timestamp), .pumpHistory),
+            (OrefDetermination.self, .determinationsNotYetUploadedToNocturne, #keyPath(OrefDetermination.deliverAt), .deviceStatus)
         ]
         triggers = pendingRows.map { rows in
             NocturneUploadTrigger(
@@ -186,6 +192,9 @@ final class BaseNocturneManager: NocturneManager, Injectable {
             case .pumpHistory:
                 let count = try await pumpHistoryUploader.upload(to: site)
                 if count > 0 { info(.nocturne, "Uploaded \(count) pump events to Nocturne") }
+            case .deviceStatus:
+                let count = try await apsSnapshotUploader.upload(to: site)
+                if count > 0 { info(.nocturne, "Uploaded \(count) loop decisions to Nocturne") }
             }
         } catch {
             warning(.nocturne, "Nocturne \(pipeline) upload failed", error: NocturneError(error))
