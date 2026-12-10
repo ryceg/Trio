@@ -37,12 +37,17 @@ extension History.StateModel {
                     self.provider.deleteGlucoseFromNightscout(withID: id, withDate: date)
                 }
 
+                // Delete from Nocturne
+                if let id = glucoseToDelete.id, let date = glucoseToDelete.date {
+                    self.provider.deleteGlucoseFromNocturne(withSyncID: id, date: date, isManual: glucoseToDelete.isManual)
+                }
+
                 // Delete from Apple Health
                 if let id = glucoseToDelete.id?.uuidString {
                     self.provider.deleteGlucoseFromHealth(withSyncID: id)
                 }
 
-                debug(.treatments, "Glucose deletion sent to Nightscout and Apple Health")
+                debug(.treatments, "Glucose deletion sent to Nightscout, Nocturne and Apple Health")
             } catch {
                 warning(.treatments, "Deleting glucose from remote services failed", error: error)
             }

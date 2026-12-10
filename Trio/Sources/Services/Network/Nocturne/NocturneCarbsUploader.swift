@@ -54,14 +54,12 @@ struct NocturneCarbsUploader {
     /// Deletes the carb intake uploaded for the meal row with this identifier. A record
     /// Nocturne does not hold counts as deleted.
     static func deleteCarbIntake(withSyncIdentifier id: UUID, from site: NocturneSite) async throws {
-        do {
+        try await NocturneDeletion.ignoringNotFound {
             try await CarbIntakeAPI.carbIntakeDeleteBySyncIdentifier(
                 dataSource: NocturneRecord.dataSource,
                 syncIdentifier: id.uuidString,
                 apiConfiguration: site.apiConfiguration
             )
-        } catch {
-            guard NocturneError(error) == .notFound else { throw error }
         }
     }
 

@@ -170,7 +170,7 @@ struct NocturnePumpHistoryUploader {
     /// Deletes the bolus uploaded for the pump event with this identifier. A record Nocturne
     /// does not hold counts as deleted.
     static func deleteBolus(withSyncIdentifier id: String, from site: NocturneSite) async throws {
-        try await ignoringNotFound {
+        try await NocturneDeletion.ignoringNotFound {
             try await BolusAPI.bolusDeleteBySyncIdentifier(
                 dataSource: NocturneRecord.dataSource,
                 syncIdentifier: id,
@@ -193,7 +193,7 @@ struct NocturnePumpHistoryUploader {
              .rewind,
              .prime,
              .siteChange:
-            try await ignoringNotFound {
+            try await NocturneDeletion.ignoringNotFound {
                 try await DeviceEventAPI.deviceEventDeleteBySyncIdentifier(
                     dataSource: dataSource,
                     syncIdentifier: event.id,
@@ -201,7 +201,7 @@ struct NocturnePumpHistoryUploader {
                 )
             }
         case .pumpAlarm:
-            try await ignoringNotFound {
+            try await NocturneDeletion.ignoringNotFound {
                 try await NoteAPI.noteDeleteBySyncIdentifier(
                     dataSource: dataSource,
                     syncIdentifier: event.id,
@@ -213,8 +213,7 @@ struct NocturnePumpHistoryUploader {
         }
     }
 
-    /// Nocturne deletes temp basals only by its own id, so this looks the record up among
-    /// those starting at the event's time.
+    /// Nocturne deletes temp basals only by its own id.
     private static func deleteTempBasal(
         withSyncIdentifier id: String,
         at timestamp: Date?,
@@ -222,27 +221,19 @@ struct NocturnePumpHistoryUploader {
     ) async throws {
         guard let timestamp else { return }
         let configuration = site.apiConfiguration
-        let candidates = try await TempBasalAPI.tempBasalGetAll(
-            from: timestamp.addingTimeInterval(-60),
-            to: timestamp.addingTimeInterval(60),
-            limit: 100,
-            apiConfiguration: configuration
-        ).data ?? []
-        for tempBasal in candidates
-            where tempBasal.dataSource == NocturneRecord.dataSource && tempBasal.syncIdentifier == id
-        {
-            guard let recordID = tempBasal.id else { continue }
-            try await ignoringNotFound {
-                try await TempBasalAPI.tempBasalDelete(id: recordID, apiConfiguration: configuration)
-            }
-        }
-    }
-
-    private static func ignoringNotFound(_ operation: () async throws -> Void) async throws {
-        do {
-            try await operation()
-        } catch {
-            guard NocturneError(error) == .notFound else { throw error }
-        }
+        try await NocturneDeletion.delete(
+            syncIdentifier: id,
+            near: timestamp,
+            list: { from, to in
+                try await TempBasalAPI.tempBasalGetAll(
+                    from: from,
+                    to: to,
+                    limit: 100,
+                    source: NocturneRecord.dataSource,
+                    apiConfiguration: configuration
+                ).data ?? []
+            },
+            delete: { recordID in try await TempBasalAPI.tempBasalDelete(id: recordID, apiConfiguration: configuration) }
+        )
     }
 }

@@ -88,6 +88,7 @@ protocol HistoryProvider: Provider {
     func deleteInsulinFromNightscout(withID id: String)
     func deleteInsulinFromNocturne(withSyncID id: String)
     func deleteGlucoseFromNightscout(withID id: String, withDate date: Date)
+    func deleteGlucoseFromNocturne(withSyncID id: UUID, date: Date, isManual: Bool)
     func deleteGlucoseFromHealth(withSyncID id: String)
     func deleteInsulinFromHealth(withSyncID id: String)
     func deleteInsulinFromTidepool(withSyncId id: String, amount: Decimal, at: Date)

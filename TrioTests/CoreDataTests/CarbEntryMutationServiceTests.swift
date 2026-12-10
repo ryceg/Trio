@@ -280,6 +280,7 @@ private final class StubNocturneManager: NocturneManager, @unchecked Sendable {
     func deleteCarbs(withSyncIdentifier id: UUID) { lock.withLock { carbs.append(id) } }
     func deleteBolus(withSyncIdentifier _: String) {}
     func deleteWithdrawnPumpEvents(_: [WithdrawnPumpEvent]) {}
+    func deleteGlucose(withSyncIdentifier _: UUID, at _: Date, isManual _: Bool) {}
 }
 
 private final class StubHealthKitManager: HealthKitManager {

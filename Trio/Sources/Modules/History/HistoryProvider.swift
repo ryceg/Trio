@@ -40,6 +40,10 @@ extension History {
             }
         }
 
+        func deleteGlucoseFromNocturne(withSyncID id: UUID, date: Date, isManual: Bool) {
+            nocturneManager.deleteGlucose(withSyncIdentifier: id, at: date, isManual: isManual)
+        }
+
         func deleteGlucoseFromHealth(withSyncID id: String) {
             Task.detached { [weak self] in
                 guard let self = self else { return }
