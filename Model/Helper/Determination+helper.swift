@@ -78,6 +78,16 @@ extension NSPredicate {
         )
     }
 
+    /// Every determination of the last day, suggested or enacted. Nocturne keeps each loop's
+    /// decision, and updates it in place once the loop reports whether it was enacted.
+    static var determinationsNotYetUploadedToNocturne: NSPredicate {
+        NSPredicate(
+            format: "deliverAt >= %@ AND isUploadedToNocturne == %@",
+            Date.oneDayAgo as NSDate,
+            false as NSNumber
+        )
+    }
+
     static var suggestedDeterminationsNotYetUploadedToNightscout: NSPredicate {
         NSPredicate(
             format: "deliverAt >= %@ AND isUploadedToNS == %@ AND (enacted == %@ OR enacted == nil OR enacted != %@)",
