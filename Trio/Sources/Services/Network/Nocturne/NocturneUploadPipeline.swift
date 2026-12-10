@@ -3,4 +3,5 @@
 enum NocturneUploadPipeline: CaseIterable, Sendable {
     case glucose
     case carbs
+    case pumpHistory
 }

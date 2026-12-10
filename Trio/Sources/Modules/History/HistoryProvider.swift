@@ -5,6 +5,7 @@ import HealthKit
 extension History {
     final class Provider: BaseProvider, HistoryProvider {
         @Injected() var nightscoutManager: NightscoutManager!
+        @Injected() var nocturneManager: NocturneManager!
         @Injected() var healthkitManager: HealthKitManager!
         @Injected() var tidepoolManager: TidepoolManager!
 
@@ -19,6 +20,10 @@ extension History {
                 guard let self = self else { return }
                 await self.nightscoutManager.deleteInsulin(withID: id)
             }
+        }
+
+        func deleteInsulinFromNocturne(withSyncID id: String) {
+            nocturneManager.deleteBolus(withSyncIdentifier: id)
         }
 
         func deleteInsulinFromHealth(withSyncID id: String) {

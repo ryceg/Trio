@@ -13,6 +13,10 @@ protocol NocturneManager: AnyObject {
     /// after any carbs upload in flight, so that upload cannot restore the record afterwards.
     /// Failures are logged, not retried.
     func deleteCarbs(withSyncIdentifier id: UUID)
+
+    /// Deletes the bolus uploaded for the pump event row with this identifier, in the
+    /// background, after any pump history upload in flight. Failures are logged, not retried.
+    func deleteBolus(withSyncIdentifier id: String)
 }
 
 extension Foundation.Notification.Name {
@@ -42,6 +46,7 @@ final class BaseNocturneManager: NocturneManager, Injectable {
 
     private let glucoseUploader = NocturneGlucoseUploader(makeContext: { CoreDataStack.shared.newTaskContext() })
     private let carbsUploader = NocturneCarbsUploader(makeContext: { CoreDataStack.shared.newTaskContext() })
+    private let pumpHistoryUploader = NocturnePumpHistoryUploader(makeContext: { CoreDataStack.shared.newTaskContext() })
 
     init(resolver: Resolver) {
         injectServices(resolver)
@@ -74,14 +79,34 @@ final class BaseNocturneManager: NocturneManager, Injectable {
     }
 
     func deleteCarbs(withSyncIdentifier id: UUID) {
+        delete("carb intake", after: .carbs) { site in
+            try await NocturneCarbsUploader.deleteCarbIntake(withSyncIdentifier: id, from: site)
+        }
+    }
+
+    func deleteBolus(withSyncIdentifier id: String) {
+        delete("bolus", after: .pumpHistory) { site in
+            try await NocturnePumpHistoryUploader.deleteBolus(withSyncIdentifier: id, from: site)
+        }
+    }
+
+    /// Runs `operation` in the background, so no local change waits on Nocturne, after a run of
+    /// `pipeline`. A run in flight may have read the row before it was deleted locally, and would
+    /// otherwise put the record back after the delete. Waiting for a run starts one, or joins the
+    /// one queued behind the run in flight, so the delete can wait a run longer than it needs.
+    private func delete(
+        _ record: String,
+        after pipeline: NocturneUploadPipeline,
+        _ operation: @escaping (NocturneSite) async throws -> Void
+    ) {
         guard let site, let uploadSerializer else { return }
         Task(priority: .utility) {
-            await uploadSerializer.run(.carbs)
+            await uploadSerializer.run(pipeline)
             do {
-                try await NocturneCarbsUploader.deleteCarbIntake(withSyncIdentifier: id, from: site)
-                debug(.nocturne, "Deleted carb intake from Nocturne")
+                try await operation(site)
+                debug(.nocturne, "Deleted \(record) from Nocturne")
             } catch {
-                warning(.nocturne, "Deleting carb intake from Nocturne failed", error: NocturneError(error))
+                warning(.nocturne, "Deleting \(record) from Nocturne failed", error: NocturneError(error))
             }
         }
     }
@@ -100,7 +125,8 @@ final class BaseNocturneManager: NocturneManager, Injectable {
         let viewContext = CoreDataStack.shared.persistentContainer.viewContext
         let pendingRows: [(entity: NSManagedObject.Type, predicate: NSPredicate, sortKey: String, pipeline: NocturneUploadPipeline)] = [
             (GlucoseStored.self, .glucoseNotYetUploadedToNocturne, #keyPath(GlucoseStored.date), .glucose),
-            (CarbEntryStored.self, .carbsNotYetUploadedToNocturne, #keyPath(CarbEntryStored.date), .carbs)
+            (CarbEntryStored.self, .carbsNotYetUploadedToNocturne, #keyPath(CarbEntryStored.date), .carbs),
+            (PumpEventStored.self, .pumpEventsNotYetUploadedToNocturne, #keyPath(PumpEventStored.timestamp), .pumpHistory)
         ]
         triggers = pendingRows.map { rows in
             NocturneUploadTrigger(
@@ -139,6 +165,9 @@ final class BaseNocturneManager: NocturneManager, Injectable {
             case .carbs:
                 let count = try await carbsUploader.upload(to: site)
                 if count > 0 { info(.nocturne, "Uploaded \(count) carb entries to Nocturne") }
+            case .pumpHistory:
+                let count = try await pumpHistoryUploader.upload(to: site)
+                if count > 0 { info(.nocturne, "Uploaded \(count) pump events to Nocturne") }
             }
         } catch {
             warning(.nocturne, "Nocturne \(pipeline) upload failed", error: NocturneError(error))

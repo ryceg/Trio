@@ -33,7 +33,7 @@ extension History.StateModel {
                 waitForSuggestion = true
             }
 
-            // Delete from remote service(s) (i.e. Nightscout, Apple Health, Tidepool)
+            // Delete from remote service(s) (i.e. Nightscout, Nocturne, Apple Health, Tidepool)
             await deleteInsulinFromServices(with: treatmentObjectID)
 
             // Delete from Core Data
@@ -67,6 +67,7 @@ extension History.StateModel {
                    let bolus = treatmentToDelete.bolus, let bolusAmount = bolus.amount
                 {
                     self.provider.deleteInsulinFromNightscout(withID: id)
+                    self.provider.deleteInsulinFromNocturne(withSyncID: id)
                     self.provider.deleteInsulinFromHealth(withSyncID: id)
                     self.provider.deleteInsulinFromTidepool(withSyncId: id, amount: bolusAmount as Decimal, at: timestamp)
                 }

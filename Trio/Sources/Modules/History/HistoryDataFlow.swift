@@ -86,6 +86,7 @@ enum History {
 
 protocol HistoryProvider: Provider {
     func deleteInsulinFromNightscout(withID id: String)
+    func deleteInsulinFromNocturne(withSyncID id: String)
     func deleteGlucoseFromNightscout(withID id: String, withDate date: Date)
     func deleteGlucoseFromHealth(withSyncID id: String)
     func deleteInsulinFromHealth(withSyncID id: String)
