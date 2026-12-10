@@ -14,6 +14,7 @@ import Testing
     @Injected() var service: CarbEntryMutationService!
     let resolver: Resolver
     private let nightscout = StubNightscoutManager()
+    private let nocturne = StubNocturneManager()
     var coreDataStack: CoreDataStack!
     var testContext: NSManagedObjectContext!
 
@@ -29,7 +30,7 @@ import Testing
             UIAssembly(),
             SecurityAssembly(),
             TestAssembly(testContext: testContext),
-            RemoteServicesStubAssembly(nightscout: nightscout)
+            RemoteServicesStubAssembly(nightscout: nightscout, nocturne: nocturne)
         ])
 
         resolver = assembler.resolver
@@ -93,6 +94,28 @@ import Testing
         _ = try await service.deleteMeal(rootObjectID: try await rootObjectID(id: meal.id!))
 
         #expect(await rowCounts.counts == [0, 0])
+    }
+
+    @Test("Delete removes the meal from Nocturne, which never held its carb equivalents") func testDeleteMealFromNocturne(
+    ) async throws {
+        let meal = makeMeal(carbs: 30, fat: 50, protein: 100)
+        try await storage.storeCarbs([meal], areFetchedFromRemote: false)
+
+        _ = try await service.deleteMeal(rootObjectID: try await rootObjectID(id: meal.id!))
+
+        #expect(nocturne.deletedCarbs == [UUID(uuidString: meal.id!)!])
+    }
+
+    @Test("Replace removes the old meal from Nocturne") func testReplaceMealDeletesFromNocturne() async throws {
+        let meal = makeMeal(carbs: 30, fat: 0, protein: 0)
+        try await storage.storeCarbs([meal], areFetchedFromRemote: false)
+
+        _ = try await service.replaceMeal(
+            rootObjectID: try await rootObjectID(id: meal.id!),
+            with: makeMeal(carbs: 45, fat: 0, protein: 0)
+        )
+
+        #expect(nocturne.deletedCarbs == [UUID(uuidString: meal.id!)!])
     }
 
     @Test("Overlapping replacements of one meal store a single replacement") func testConcurrentReplace() async throws {
@@ -248,6 +271,15 @@ private final class StubNightscoutManager: NightscoutManager {
     func importSettings() async -> FetchedNightscoutProfileStore? { nil }
 }
 
+private final class StubNocturneManager: NocturneManager, @unchecked Sendable {
+    private let lock = NSLock()
+    private var carbs: [UUID] = []
+    var deletedCarbs: [UUID] { lock.withLock { carbs } }
+
+    func requestUpload(_: [NocturneUploadPipeline]) {}
+    func deleteCarbs(withSyncIdentifier id: UUID) { lock.withLock { carbs.append(id) } }
+}
+
 private final class StubHealthKitManager: HealthKitManager {
     var hasGrantedFullWritePermissions: Bool { false }
     func hasGlucoseWritePermission() -> Bool { false }
@@ -275,16 +307,19 @@ private final class StubTidepoolManager: TidepoolManager {
     func forceTidepoolDataUpload() {}
 }
 
-/// Keeps meal mutation tests off the Nightscout, Apple Health and Tidepool accounts configured in the host app.
+/// Keeps meal mutation tests off the Nightscout, Nocturne, Apple Health and Tidepool accounts configured in the host app.
 private final class RemoteServicesStubAssembly: Assembly {
     private let nightscout: StubNightscoutManager
+    private let nocturne: StubNocturneManager
 
-    init(nightscout: StubNightscoutManager) {
+    init(nightscout: StubNightscoutManager, nocturne: StubNocturneManager) {
         self.nightscout = nightscout
+        self.nocturne = nocturne
     }
 
     func assemble(container: Container) {
         container.register(NightscoutManager.self) { _ in self.nightscout }.inObjectScope(.container)
+        container.register(NocturneManager.self) { _ in self.nocturne }.inObjectScope(.container)
         container.register(HealthKitManager.self) { _ in StubHealthKitManager() }.inObjectScope(.container)
         container.register(TidepoolManager.self) { _ in StubTidepoolManager() }.inObjectScope(.container)
     }

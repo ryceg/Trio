@@ -2,4 +2,5 @@
 /// pipeline, so a burst of triggers never uploads the same pending rows twice at once.
 enum NocturneUploadPipeline: CaseIterable, Sendable {
     case glucose
+    case carbs
 }
