@@ -454,10 +454,15 @@ import Testing
             replacePendingEvents: false
         )
         // next complete pending report no longer contains the orphan
-        try await storage.storePumpEvents(
+        let withdrawn = try await storage.storePumpEvents(
             [bolusEvent(date: now, units: 1.0, deliveredUnits: 1.0, syncIdentifier: "bolus-3", isMutable: false)],
             replacePendingEvents: true
         )
+
+        #expect(withdrawn.count == 1, "Every purged event is reported, uploaded or not")
+        #expect(withdrawn.first?.type == .tempBasal)
+        #expect(withdrawn.first?.timestamp == now.addingTimeInterval(-15.minutes.timeInterval))
+        #expect(withdrawn.first?.isUploadedToNightscout == false, "Nightscout never held this one")
 
         let events = try await fetchAllEvents()
         let identifiers = events.compactMap(\.syncIdentifier)
@@ -492,6 +497,7 @@ import Testing
         )
 
         #expect(purged.count == 1, "The uploaded orphan must be reported for remote deletion")
+        #expect(purged.first?.isUploadedToNightscout == true)
         let events = try await fetchAllEvents()
         #expect(!events.compactMap(\.syncIdentifier).contains(storedIdentifier("tbr-ghost")), "Orphan must be purged locally")
     }
