@@ -90,6 +90,9 @@ protocol TherapyProfileManager: AnyObject {
     func profile(named name: String) -> TrioTherapyProfile?
     /// Loads the stored profiles the getters read, when they are not loaded yet.
     func loadProfiles() async
+    /// The active profile's name and every profile, read in turn with the changes, so from one state. Nil when the stored
+    /// profiles cannot be loaded, where the getters would return Default with the live settings.
+    func loadedProfiles() async -> (activeProfileName: String, profiles: [TrioTherapyProfile])?
 
     /// Validates, writes the basal schedule to the pump, then makes the profile's values the live settings.
     @discardableResult func activate(
@@ -249,6 +252,18 @@ final class BaseTherapyProfileManager: TherapyProfileManager, Injectable, @unche
             _ = try await loadStoredProfiles()
         } catch {
             warning(.settings, "Loading the therapy profiles failed", error: error)
+        }
+    }
+
+    func loadedProfiles() async -> (activeProfileName: String, profiles: [TrioTherapyProfile])? {
+        do {
+            return try await serializer.run { () -> (activeProfileName: String, profiles: [TrioTherapyProfile]) in
+                let state = try await self.loadState()
+                return (state.activeProfileName, state.profiles)
+            }
+        } catch {
+            warning(.settings, "Loading the therapy profiles failed", error: error)
+            return nil
         }
     }
 

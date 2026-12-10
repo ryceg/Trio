@@ -331,6 +331,21 @@ import Testing
         #expect(relaunched.recorder.events == [.profilesChanged])
     }
 
+    @Test("The loaded profiles are nil while the stored profiles cannot be loaded, not Default alone") func loadedProfiles() async throws {
+        let context = try await TherapyProfileTestContext.make()
+        try await context.manager.save(sport, originalName: nil, baseFingerprint: nil)
+        try await context.manager.activate("Sport", expectedFingerprint: nil)
+
+        let relaunched = try context.relaunched()
+        relaunched.profileStorage.failsToFetch = true
+        #expect(await relaunched.manager.loadedProfiles() == nil)
+
+        relaunched.profileStorage.failsToFetch = false
+        let loaded = try #require(await relaunched.manager.loadedProfiles())
+        #expect(loaded.activeProfileName == "Sport")
+        #expect(loaded.profiles.map(\.name) == ["Default", "Sport"])
+    }
+
     @Test("A launch after completed changes leaves the stored profiles alone") func noInterruptedSwitch() async throws {
         let context = try await TherapyProfileTestContext.make()
         try await context.manager.save(sport, originalName: nil, baseFingerprint: nil)

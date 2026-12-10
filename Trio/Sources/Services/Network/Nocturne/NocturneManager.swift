@@ -63,6 +63,7 @@ final class BaseNocturneManager: NocturneManager, Injectable {
         defaults: .standard
     )
     private let sensorStartUploader: NocturneSensorStartUploader
+    private let profileUploader: NocturneProfileUploader
 
     init(resolver: Resolver) {
         apsSnapshotUploader = NocturneApsSnapshotUploader(
@@ -72,6 +73,16 @@ final class BaseNocturneManager: NocturneManager, Injectable {
         let fileStorage = resolver.resolve(FileStorage.self)!
         sensorStartUploader = NocturneSensorStartUploader(
             sensorStarts: { await fileStorage.retrieveAsync(OpenAPS.Monitor.cgmState, as: [NightscoutTreatment].self) ?? [] },
+            defaults: .standard
+        )
+        let settingsManager = resolver.resolve(SettingsManager.self)!
+        profileUploader = NocturneProfileUploader(
+            currentProfiles: { [resolver] in
+                // Resolved when needed: the profile manager depends on services that are still
+                // being built while this manager is.
+                guard let profileManager = resolver.resolve(TherapyProfileManager.self) else { return nil }
+                return await NocturneTherapyProfiles.current(profileManager: profileManager, settingsManager: settingsManager)
+            },
             defaults: .standard
         )
         injectServices(resolver)
@@ -258,6 +269,9 @@ final class BaseNocturneManager: NocturneManager, Injectable {
             case .sensorStarts:
                 let count = try await sensorStartUploader.upload(to: site)
                 if count > 0 { info(.nocturne, "Uploaded \(count) CGM sensor starts to Nocturne") }
+            case .profiles:
+                let count = try await profileUploader.upload(to: site)
+                if count > 0 { info(.nocturne, "Uploaded \(count) therapy profiles to Nocturne") }
             }
         } catch {
             warning(.nocturne, "Nocturne \(pipeline) upload failed", error: NocturneError(error))
