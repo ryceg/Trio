@@ -12,6 +12,7 @@ public extension TempTargetStored {
     @NSManaged var halfBasalTarget: NSDecimalNumber?
     @NSManaged var id: UUID?
     @NSManaged var isPreset: Bool
+    @NSManaged var isUploadedToNocturne: Bool
     @NSManaged var isUploadedToNS: Bool
     @NSManaged var name: String?
     @NSManaged var orderPosition: Int16

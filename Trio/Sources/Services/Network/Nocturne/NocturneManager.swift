@@ -54,6 +54,10 @@ final class BaseNocturneManager: NocturneManager, Injectable {
     private let carbsUploader = NocturneCarbsUploader(makeContext: { CoreDataStack.shared.newTaskContext() })
     private let pumpHistoryUploader = NocturnePumpHistoryUploader(makeContext: { CoreDataStack.shared.newTaskContext() })
     private let apsSnapshotUploader: NocturneApsSnapshotUploader
+    private let adjustmentUploader = NocturneAdjustmentUploader(
+        makeContext: { CoreDataStack.shared.newTaskContext() },
+        defaults: .standard
+    )
 
     init(resolver: Resolver) {
         apsSnapshotUploader = NocturneApsSnapshotUploader(
@@ -152,7 +156,11 @@ final class BaseNocturneManager: NocturneManager, Injectable {
             (GlucoseStored.self, .glucoseNotYetUploadedToNocturne, #keyPath(GlucoseStored.date), .glucose),
             (CarbEntryStored.self, .carbsNotYetUploadedToNocturne, #keyPath(CarbEntryStored.date), .carbs),
             (PumpEventStored.self, .pumpEventsNotYetUploadedToNocturne, #keyPath(PumpEventStored.timestamp), .pumpHistory),
-            (OrefDetermination.self, .determinationsNotYetUploadedToNocturne, #keyPath(OrefDetermination.deliverAt), .deviceStatus)
+            (OrefDetermination.self, .determinationsNotYetUploadedToNocturne, #keyPath(OrefDetermination.deliverAt), .deviceStatus),
+            (OverrideStored.self, .activeAdjustmentNotYetUploadedToNocturne, #keyPath(OverrideStored.date), .adjustments),
+            (OverrideRunStored.self, .adjustmentRunsNotYetUploadedToNocturne, #keyPath(OverrideRunStored.startDate), .adjustments),
+            (TempTargetStored.self, .activeAdjustmentNotYetUploadedToNocturne, #keyPath(TempTargetStored.date), .adjustments),
+            (TempTargetRunStored.self, .adjustmentRunsNotYetUploadedToNocturne, #keyPath(TempTargetRunStored.startDate), .adjustments)
         ]
         triggers = pendingRows.map { rows in
             NocturneUploadTrigger(
@@ -228,6 +236,9 @@ final class BaseNocturneManager: NocturneManager, Injectable {
                         warning(.nocturne, "Nocturne pump and phone status upload failed", error: NocturneError(error))
                     }
                 }
+            case .adjustments:
+                let count = try await adjustmentUploader.upload(to: site)
+                if count > 0 { info(.nocturne, "Uploaded \(count) overrides and temp targets to Nocturne") }
             }
         } catch {
             warning(.nocturne, "Nocturne \(pipeline) upload failed", error: NocturneError(error))

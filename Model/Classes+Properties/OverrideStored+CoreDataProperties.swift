@@ -17,6 +17,7 @@ public extension OverrideStored {
     @NSManaged var isf: Bool
     @NSManaged var isfAndCr: Bool
     @NSManaged var isPreset: Bool
+    @NSManaged var isUploadedToNocturne: Bool
     @NSManaged var isUploadedToNS: Bool
     @NSManaged var name: String?
     @NSManaged var orderPosition: Int16
