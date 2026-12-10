@@ -62,11 +62,17 @@ final class BaseNocturneManager: NocturneManager, Injectable {
         makeContext: { CoreDataStack.shared.newTaskContext() },
         defaults: .standard
     )
+    private let sensorStartUploader: NocturneSensorStartUploader
 
     init(resolver: Resolver) {
         apsSnapshotUploader = NocturneApsSnapshotUploader(
             makeContext: { CoreDataStack.shared.newTaskContext() },
             determinationStorage: resolver.resolve(DeterminationStorage.self)!
+        )
+        let fileStorage = resolver.resolve(FileStorage.self)!
+        sensorStartUploader = NocturneSensorStartUploader(
+            sensorStarts: { await fileStorage.retrieveAsync(OpenAPS.Monitor.cgmState, as: [NightscoutTreatment].self) ?? [] },
+            defaults: .standard
         )
         injectServices(resolver)
 
@@ -249,6 +255,9 @@ final class BaseNocturneManager: NocturneManager, Injectable {
             case .adjustments:
                 let count = try await adjustmentUploader.upload(to: site)
                 if count > 0 { info(.nocturne, "Uploaded \(count) overrides and temp targets to Nocturne") }
+            case .sensorStarts:
+                let count = try await sensorStartUploader.upload(to: site)
+                if count > 0 { info(.nocturne, "Uploaded \(count) CGM sensor starts to Nocturne") }
             }
         } catch {
             warning(.nocturne, "Nocturne \(pipeline) upload failed", error: NocturneError(error))
