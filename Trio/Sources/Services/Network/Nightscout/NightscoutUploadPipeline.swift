@@ -13,6 +13,8 @@ public enum NightscoutUploadPipeline: String, CaseIterable {
     case profiles
 }
 
+typealias NightscoutUploadSerializer = UploadSerializer<NightscoutUploadPipeline>
+
 /// Keys used in Nightscout upload notifications.
 public enum NightscoutNotificationKey {
     /// Array of upload pipeline rawValues to upload, e.g. ["carbs", "pumpHistory"].
