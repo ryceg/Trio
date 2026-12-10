@@ -13,7 +13,8 @@ protocol FetchGlucoseManager: SourceInfoProvider {
     func removeCalibrations()
     func newGlucoseFromCgmManager(newGlucose: [BloodGlucose])
     /// Notes to Nightscout a sensor state without reliable glucose, once per
-    /// state; see `CGMSensorStateLog`. Call on every reading.
+    /// state; see `CGMSensorStateLog`. Also reports it to Nocturne, which keeps
+    /// a log of its own. Call on every reading.
     func reportCGMSensorObservation(_ observation: CGMSensorObservation)
     func startCGMSensorSession(startedAt: Date)
     var glucoseSource: GlucoseSource? { get }
@@ -54,6 +55,9 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
     /// Guarded by `sensorStateLock`.
     @Persisted(key: "cgmSensorStateLog") private var sensorStateLog = CGMSensorStateLog()
     private let sensorStateLock = NSRecursiveLock()
+    /// Resolves the Nocturne manager when a reading needs it, so that building this manager
+    /// does not also build the Nocturne manager and the services it injects.
+    private let resolver: Resolver
 
     private var lifetime = Lifetime()
     private let timer = DispatchTimer(timeInterval: 1.minutes.timeInterval)
@@ -83,6 +87,7 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
     var shouldSmoothGlucose: Bool = false
 
     init(resolver: Resolver) {
+        self.resolver = resolver
         injectServices(resolver)
         // init at the start of the app
         cgmGlucoseSourceType = settingsManager.settings.cgm
@@ -194,6 +199,8 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
     }
 
     func reportCGMSensorObservation(_ observation: CGMSensorObservation) {
+        resolver.resolve(NocturneManager.self)?.reportCGMSensorObservation(observation)
+
         let settings = settingsManager.settings
         guard settings.isUploadEnabled, settings.uploadCGMSensorStates else { return }
         let pending = sensorStateLock.perform { sensorStateLog.observe(observation) }
@@ -212,6 +219,7 @@ final class BaseFetchGlucoseManager: FetchGlucoseManager, Injectable {
 
     func startCGMSensorSession(startedAt: Date) {
         sensorStateLock.perform { sensorStateLog.startSensor(startedAt: startedAt) }
+        resolver.resolve(NocturneManager.self)?.startCGMSensorSession(startedAt: startedAt)
     }
 
     @MainActor func deleteGlucoseSource() async {

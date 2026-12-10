@@ -26,6 +26,14 @@ protocol NocturneManager: AnyObject {
     /// Deletes the record uploaded for the glucose reading with this identifier, in the
     /// background, after any glucose upload in flight. Failures are logged, not retried.
     func deleteGlucose(withSyncIdentifier id: UUID, at date: Date, isManual: Bool)
+
+    /// Records for upload a CGM state without usable glucose, once per state; see
+    /// `NocturneCGMSensorStateUploader`. Call on every reading. A state is recorded only while
+    /// a site is connected.
+    func reportCGMSensorObservation(_ observation: CGMSensorObservation)
+
+    /// Lets the first state of a new sensor session be recorded, even one the last ended in.
+    func startCGMSensorSession(startedAt: Date)
 }
 
 extension Foundation.Notification.Name {
@@ -63,6 +71,7 @@ final class BaseNocturneManager: NocturneManager, Injectable {
         defaults: .standard
     )
     private let sensorStartUploader: NocturneSensorStartUploader
+    private let cgmSensorStateUploader = NocturneCGMSensorStateUploader(defaults: .standard)
     private let profileUploader: NocturneProfileUploader
 
     init(resolver: Resolver) {
@@ -144,6 +153,18 @@ final class BaseNocturneManager: NocturneManager, Injectable {
             }
             if let firstError { throw firstError }
         }
+    }
+
+    func reportCGMSensorObservation(_ observation: CGMSensorObservation) {
+        // The log follows every reading, so a state seen before a site connects is not mistaken
+        // for one still running after it does.
+        let isConnected = site != nil
+        guard cgmSensorStateUploader.observe(observation, at: Date(), recording: isConnected) else { return }
+        requestUpload([.cgmSensorStates])
+    }
+
+    func startCGMSensorSession(startedAt: Date) {
+        cgmSensorStateUploader.startSensor(startedAt: startedAt)
     }
 
     /// Runs `operation` in the background, so no local change waits on Nocturne, after a run of
@@ -269,6 +290,9 @@ final class BaseNocturneManager: NocturneManager, Injectable {
             case .sensorStarts:
                 let count = try await sensorStartUploader.upload(to: site)
                 if count > 0 { info(.nocturne, "Uploaded \(count) CGM sensor starts to Nocturne") }
+            case .cgmSensorStates:
+                let count = try await cgmSensorStateUploader.upload(to: site)
+                if count > 0 { info(.nocturne, "Uploaded \(count) CGM sensor states to Nocturne") }
             case .profiles:
                 let count = try await profileUploader.upload(to: site)
                 if count > 0 { info(.nocturne, "Uploaded \(count) therapy profiles to Nocturne") }

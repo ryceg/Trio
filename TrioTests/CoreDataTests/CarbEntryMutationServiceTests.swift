@@ -281,6 +281,8 @@ private final class StubNocturneManager: NocturneManager, @unchecked Sendable {
     func deleteBolus(withSyncIdentifier _: String) {}
     func deleteWithdrawnPumpEvents(_: [WithdrawnPumpEvent]) {}
     func deleteGlucose(withSyncIdentifier _: UUID, at _: Date, isManual _: Bool) {}
+    func reportCGMSensorObservation(_: CGMSensorObservation) {}
+    func startCGMSensorSession(startedAt _: Date) {}
 }
 
 private final class StubHealthKitManager: HealthKitManager {
