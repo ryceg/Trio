@@ -77,6 +77,7 @@ extension NocturneConfig {
             self.url = url.absoluteString
             self.token = token
             isConnected = true
+            Foundation.NotificationCenter.default.post(name: .nocturneSiteDidChange, object: nil)
             info(.nocturne, "Connected to Nocturne")
         }
 
@@ -87,6 +88,7 @@ extension NocturneConfig {
             message = ""
             missingScopes = []
             isConnected = false
+            Foundation.NotificationCenter.default.post(name: .nocturneSiteDidChange, object: nil)
             info(.nocturne, "Disconnected from Nocturne")
         }
     }

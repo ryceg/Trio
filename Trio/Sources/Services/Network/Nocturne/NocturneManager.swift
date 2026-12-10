@@ -1,0 +1,123 @@
+import Combine
+import CoreData
+import Foundation
+import Swinject
+
+protocol NocturneManager: AnyObject {
+    /// Requests uploads of everything pending in `pipelines`. Safe to call from anywhere;
+    /// bursts of requests coalesce.
+    func requestUpload(_ pipelines: [NocturneUploadPipeline])
+}
+
+extension Foundation.Notification.Name {
+    /// Posted after the user connects to or disconnects from a Nocturne site.
+    static let nocturneSiteDidChange = Notification.Name("nocturneSiteDidChange")
+}
+
+/// Uploads Trio's records to the Nocturne site the user connected, alongside any Nightscout
+/// upload and independently of it.
+///
+/// Each stored row tracks its own `isUploadedToNocturne` flag. A run reads the rows still
+/// pending, uploads them, and marks them uploaded. Nocturne updates a record that it already
+/// holds under the same `dataSource` and `syncIdentifier`, so a run repeated after a failure
+/// never creates copies.
+///
+/// Runs start when pending rows appear, and after each loop, which retries anything a
+/// failed run left pending. Nothing runs until a site is connected.
+final class BaseNocturneManager: NocturneManager, Injectable {
+    @Injected() private var keychain: Keychain!
+    @Injected() private var reachabilityManager: ReachabilityManager!
+    @Injected() private var apsManager: APSManager!
+
+    private var uploadSerializer: UploadSerializer<NocturneUploadPipeline>!
+    private var subscriptions = Set<AnyCancellable>()
+    /// Empty until a site is connected; then kept for the life of the app.
+    private var triggers: [NocturneUploadTrigger] = []
+
+    private let glucoseUploader = NocturneGlucoseUploader(makeContext: { CoreDataStack.shared.newTaskContext() })
+
+    init(resolver: Resolver) {
+        injectServices(resolver)
+
+        uploadSerializer = UploadSerializer { [weak self] pipeline in
+            await self?.performUpload(for: pipeline)
+        }
+
+        Foundation.NotificationCenter.default.publisher(for: .nocturneSiteDidChange)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.startIfConnected() }
+            .store(in: &subscriptions)
+
+        DispatchQueue.main.async { [weak self] in
+            self?.startIfConnected()
+        }
+    }
+
+    private var site: NocturneSite? {
+        NocturneSite(keychain: keychain)
+    }
+
+    func requestUpload(_ pipelines: [NocturneUploadPipeline]) {
+        Task(priority: .utility) { [weak self] in
+            guard let serializer = self?.uploadSerializer else { return }
+            for pipeline in pipelines {
+                await serializer.request(pipeline)
+            }
+        }
+    }
+
+    /// Uploads whatever is pending once a site is connected, starting the upload triggers the
+    /// first time. Runs on the main queue, which the triggers' view context requires.
+    private func startIfConnected() {
+        guard site != nil else { return }
+        if triggers.isEmpty {
+            startTriggers()
+        }
+        requestUpload(NocturneUploadPipeline.allCases)
+    }
+
+    private func startTriggers() {
+        let viewContext = CoreDataStack.shared.persistentContainer.viewContext
+        let pendingRows: [(entity: NSManagedObject.Type, predicate: NSPredicate, sortKey: String, pipeline: NocturneUploadPipeline)] = [
+            (GlucoseStored.self, .glucoseNotYetUploadedToNocturne, #keyPath(GlucoseStored.date), .glucose)
+        ]
+        triggers = pendingRows.map { rows in
+            NocturneUploadTrigger(
+                entity: rows.entity,
+                predicate: rows.predicate,
+                sortKey: rows.sortKey,
+                context: viewContext
+            ) { [weak self] in self?.requestUpload([rows.pipeline]) }
+        }
+        do {
+            for trigger in triggers {
+                try trigger.start()
+            }
+        } catch {
+            warning(.nocturne, "Failed to start the Nocturne upload triggers", error: error)
+        }
+
+        apsManager.lastLoopDateSubject
+            .sink { [weak self] _ in self?.requestUpload(NocturneUploadPipeline.allCases) }
+            .store(in: &subscriptions)
+    }
+
+    /// Runs inside the serializer, one run per pipeline at a time.
+    private func performUpload(for pipeline: NocturneUploadPipeline) async {
+        guard let site else { return }
+        guard reachabilityManager.isReachable else {
+            debug(.nocturne, "Nocturne \(pipeline) upload skipped: network unreachable")
+            return
+        }
+
+        do {
+            switch pipeline {
+            case .glucose:
+                let count = try await glucoseUploader.upload(to: site)
+                if count > 0 { info(.nocturne, "Uploaded \(count) glucose readings to Nocturne") }
+            }
+        } catch {
+            warning(.nocturne, "Nocturne \(pipeline) upload failed", error: NocturneError(error))
+        }
+    }
+}
