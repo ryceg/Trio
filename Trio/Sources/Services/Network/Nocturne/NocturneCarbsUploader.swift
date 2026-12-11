@@ -11,9 +11,6 @@ import NocturneSDK
 struct NocturneCarbsUploader {
     let makeContext: () -> NSManagedObjectContext
 
-    /// The longest note Nocturne accepts.
-    static let noteLengthLimit = 10000
-
     struct Pending {
         var carbIntakes: [CreateCarbIntakeRequest] = []
         var notes: [UpsertNoteRequest] = []
@@ -114,14 +111,6 @@ struct NocturneCarbsUploader {
         guard let id = row.id, let date = row.date,
               let text = row.note?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty
         else { return nil }
-        return UpsertNoteRequest(
-            timestamp: date,
-            utcOffset: NocturneRecord.utcOffset(at: date),
-            app: NocturneRecord.app,
-            dataSource: NocturneRecord.dataSource,
-            text: String(text.prefix(noteLengthLimit)),
-            eventType: PumpEventStored.EventType.nsNote.rawValue,
-            syncIdentifier: id.uuidString
-        )
+        return NocturneNote.request(text: text, at: date, syncIdentifier: id.uuidString)
     }
 }

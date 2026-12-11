@@ -23,7 +23,7 @@ extension TrioRemoteControl {
             }
         }
         warning(.remote, logMessage ?? note)
-        await nightscoutManager.uploadNoteTreatment(note: note)
+        await uploadNote(note)
     }
 
     func logSuccess(
