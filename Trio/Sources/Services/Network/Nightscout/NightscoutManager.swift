@@ -785,24 +785,17 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
                     timezone: TimeZone.current.identifier
                 )
                 let defaultProfile = activeProfile.storeKey
-                let scheduledSwitches = storedProfiles.scheduledSwitches.withStoreKeys
-                let profileEditLimits = NightscoutProfileEditLimits(
+                let remoteControl = try await TrioRemoteControlFields.current(
                     units: units,
                     basalLimits: TherapyBasalLimits(
                         pumpManager: deviceDataManager.pumpManager,
                         maxBasal: settingsManager.pumpSettings.maxBasal
-                    )
+                    ),
+                    scheduledSwitches: storedProfiles.scheduledSwitches,
+                    overridesStorage: overridesStorage
                 )
 
                 let now = Date()
-
-                let bundleIdentifier = Bundle.main.bundleIdentifier ?? ""
-                let deviceToken = UserDefaults.standard.string(forKey: "deviceToken") ?? ""
-                let isAPNSProduction = UserDefaults.standard.bool(forKey: "isAPNSProduction")
-                let presetOverrides = try await overridesStorage.getPresetOverridesForNightscout()
-                let teamID = Bundle.main.object(forInfoDictionaryKey: "TeamID") as? String ?? ""
-                let expireDate = BuildDetails.shared.calculateExpirationDate()
-                let remoteCommands = TrioRemoteControl.CommandType.supported.map(\.rawValue)
 
                 let profileStore = NightscoutProfileStore(
                     defaultProfile: defaultProfile,
@@ -811,16 +804,16 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
                     units: nsUnits,
                     enteredBy: NightscoutTreatment.local,
                     store: store,
-                    bundleIdentifier: bundleIdentifier,
-                    deviceToken: deviceToken,
-                    isAPNSProduction: isAPNSProduction,
-                    overridePresets: presetOverrides,
-                    teamID: teamID,
-                    expirationDate: expireDate,
-                    remoteCommands: remoteCommands,
-                    profileEditLimits: profileEditLimits,
-                    scheduledSwitches: scheduledSwitches,
-                    scheduledSwitchesFingerprint: scheduledSwitches.fingerprint
+                    bundleIdentifier: remoteControl.bundleIdentifier,
+                    deviceToken: remoteControl.deviceToken,
+                    isAPNSProduction: remoteControl.isAPNSProduction,
+                    overridePresets: remoteControl.overridePresets,
+                    teamID: remoteControl.teamID,
+                    expirationDate: remoteControl.expirationDate,
+                    remoteCommands: remoteControl.remoteCommands,
+                    profileEditLimits: remoteControl.profileEditLimits,
+                    scheduledSwitches: remoteControl.scheduledSwitches,
+                    scheduledSwitchesFingerprint: remoteControl.scheduledSwitchesFingerprint
                 )
 
                 guard let nightscout = nightscoutAPI, isNetworkReachable else {
@@ -835,8 +828,8 @@ final class BaseNightscoutManager: NightscoutManager, Injectable {
                 try await nightscout.uploadProfile(profileStore)
                 try await therapyProfileStorage.markProfilesUploaded(storedProfiles)
 
-                BuildDetails.shared.recordUploadedExpireDate(expireDate: expireDate)
-                BuildDetails.shared.recordUploadedRemoteCommands(remoteCommands)
+                BuildDetails.shared.recordUploadedExpireDate(expireDate: remoteControl.expirationDate)
+                BuildDetails.shared.recordUploadedRemoteCommands(remoteControl.remoteCommands)
 
                 info(.nightscout, "Profile uploaded")
             } catch {
