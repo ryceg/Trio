@@ -46,8 +46,19 @@ class TrioRemoteControl: Injectable {
     /// Command ids of profile commands, kept for twice the accepted clock skew.
     let seenProfileCommands = RemoteCommandReplayGuard(window: 1200)
 
+    /// Resolves `NocturneManager` when a note is due rather than injecting it, so that a container
+    /// without one, as in tests, still builds this.
+    private let resolver: Resolver
+
     init(resolver: Resolver) {
+        self.resolver = resolver
         injectServices(resolver)
+    }
+
+    /// Uploads `note` to Nightscout and, when a site is connected, to Nocturne.
+    func uploadNote(_ note: String) async {
+        resolver.resolve(NocturneManager.self)?.uploadNote(note, at: Date())
+        await nightscoutManager.uploadNoteTreatment(note: note)
     }
 
     /// Clears the pending remote bolus if it is still `pending`.

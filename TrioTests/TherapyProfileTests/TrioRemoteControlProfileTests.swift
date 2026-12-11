@@ -86,18 +86,34 @@ final class ProfileTestNightscoutManager: NightscoutManager {
     func importSettings() async -> FetchedNightscoutProfileStore? { nil }
 }
 
+final class ProfileTestNocturneManager: NocturneManager {
+    var notes: [String] = []
+
+    func requestUpload(_: [NocturneUploadPipeline]) {}
+    func deleteCarbs(withSyncIdentifier _: UUID) {}
+    func deleteBolus(withSyncIdentifier _: String) {}
+    func deleteWithdrawnPumpEvents(_: [WithdrawnPumpEvent]) {}
+    func deleteGlucose(withSyncIdentifier _: UUID, at _: Date, isManual _: Bool) {}
+    func reportCGMSensorObservation(_: CGMSensorObservation) {}
+    func startCGMSensorSession(startedAt _: Date) {}
+    func uploadNote(_ text: String, at _: Date) { notes.append(text) }
+}
+
 private final class ProfileTestAssembly: Assembly {
     let manager: TherapyProfileManager
     let nightscout: ProfileTestNightscoutManager
+    let nocturne: ProfileTestNocturneManager
 
-    init(manager: TherapyProfileManager, nightscout: ProfileTestNightscoutManager) {
+    init(manager: TherapyProfileManager, nightscout: ProfileTestNightscoutManager, nocturne: ProfileTestNocturneManager) {
         self.manager = manager
         self.nightscout = nightscout
+        self.nocturne = nocturne
     }
 
     func assemble(container: Container) {
         container.register(TherapyProfileManager.self) { _ in self.manager }.inObjectScope(.container)
         container.register(NightscoutManager.self) { _ in self.nightscout }.inObjectScope(.container)
+        container.register(NocturneManager.self) { _ in self.nocturne }.inObjectScope(.container)
         container.register(TrioRemoteControl.self) { r in TrioRemoteControl(resolver: r) }.inObjectScope(.container)
     }
 }
@@ -108,6 +124,7 @@ private final class ProfileTestAssembly: Assembly {
     var manager: TherapyProfileManager { context.manager }
     var recorder: TherapyProfileTestRecorder { context.recorder }
     let nightscout = ProfileTestNightscoutManager()
+    let nocturne = ProfileTestNocturneManager()
     let secret = "profile-test-secret"
     let apnsKey = P256.Signing.PrivateKey().pemRepresentation
 
@@ -127,7 +144,7 @@ private final class ProfileTestAssembly: Assembly {
             UIAssembly(),
             SecurityAssembly(),
             TestAssembly(testContext: coreDataContext),
-            ProfileTestAssembly(manager: context.manager, nightscout: nightscout)
+            ProfileTestAssembly(manager: context.manager, nightscout: nightscout, nocturne: nocturne)
         ])
         remote = try #require(assembler.resolver.resolve(TrioRemoteControl.self))
         UserDefaults.standard.set(true, forKey: "isTrioRemoteControlEnabled")
@@ -216,6 +233,7 @@ private final class ProfileTestAssembly: Assembly {
         #expect(ack["result"] as? String == "rejected")
         #expect(body(ack)?.hasPrefix("Profile 'Sport' not saved:") == true)
         #expect(nightscout.notes.last?.contains("Profile 'Sport' not saved") == true)
+        #expect(nocturne.notes == nightscout.notes, "a failure's note goes to Nocturne too")
     }
 
     @Test("Remote save with invalid values is refused, never clamped") func remoteInvalid() async throws {

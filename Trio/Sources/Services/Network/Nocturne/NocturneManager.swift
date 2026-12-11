@@ -34,6 +34,10 @@ protocol NocturneManager: AnyObject {
 
     /// Lets the first state of a new sensor session be recorded, even one the last ended in.
     func startCGMSensorSession(startedAt: Date)
+
+    /// Uploads `text` as a note at `date`, in the background, as Trio uploads a Nightscout note:
+    /// once, with a failure logged, not retried. Nothing is uploaded while no site is connected.
+    func uploadNote(_ text: String, at date: Date)
 }
 
 extension Foundation.Notification.Name {
@@ -165,6 +169,18 @@ final class BaseNocturneManager: NocturneManager, Injectable {
 
     func startCGMSensorSession(startedAt: Date) {
         cgmSensorStateUploader.startSensor(startedAt: startedAt)
+    }
+
+    func uploadNote(_ text: String, at date: Date) {
+        guard let site else { return }
+        Task(priority: .utility) {
+            do {
+                try await NocturneNote.upload(text: text, at: date, to: site)
+                debug(.nocturne, "Uploaded a note to Nocturne")
+            } catch {
+                warning(.nocturne, "Uploading a note to Nocturne failed", error: NocturneError(error))
+            }
+        }
     }
 
     /// Runs `operation` in the background, so no local change waits on Nocturne, after a run of

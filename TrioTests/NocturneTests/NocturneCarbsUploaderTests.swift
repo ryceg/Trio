@@ -139,11 +139,11 @@ import Testing
     }
 
     @Test("A note longer than Nocturne accepts is cut to the limit") func longNoteIsCut() async throws {
-        try await insertCarbs(30, note: String(repeating: "a", count: NocturneCarbsUploader.noteLengthLimit + 5))
+        try await insertCarbs(30, note: String(repeating: "a", count: NocturneNote.lengthLimit + 5))
 
         let note = try #require(try await uploader.pending().notes.first)
 
-        #expect(note.text?.count == NocturneCarbsUploader.noteLengthLimit)
+        #expect(note.text?.count == NocturneNote.lengthLimit)
     }
 
     @Test("A meal without an identifier is pending but becomes no record") func mealWithoutIdentifier() async throws {
