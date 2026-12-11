@@ -38,6 +38,8 @@ struct NocturneApsSnapshotUploader {
         let rate: Decimal?
         let duration: Decimal?
         let smbToDeliver: Decimal?
+        /// The mode the determination was made in, or nil for one made before Trio recorded it.
+        let dosingMode: DosingMode?
 
         init(_ row: OrefDetermination) {
             id = row.id
@@ -53,6 +55,7 @@ struct NocturneApsSnapshotUploader {
             rate = row.rate as Decimal?
             duration = row.duration as Decimal?
             smbToDeliver = row.smbToDeliver as Decimal?
+            dosingMode = row.dosingMode.flatMap(DosingMode.init(rawValue:))
         }
     }
 
@@ -154,6 +157,7 @@ struct NocturneApsSnapshotUploader {
             recommendedBolus: double(values.insulinReq),
             sensitivityRatio: double(values.sensitivityRatio),
             enacted: enacted,
+            closedLoop: values.dosingMode.map(closedLoop),
             enactedRate: double(enactedTemp),
             enactedDuration: enactedTemp == nil ? nil : values.duration.map { NSDecimalNumber(decimal: $0).intValue },
             enactedBolusVolume: enacted ? double(values.smbToDeliver) : nil,
@@ -166,6 +170,21 @@ struct NocturneApsSnapshotUploader {
             predictedUamJson: jsonArray(predictions?.uam),
             predictedStartTimestamp: hasCurves ? deliverAt : nil
         )
+    }
+
+    /// Whether the loop was closed in `mode`: whether Trio may change basal as its forecast calls
+    /// for. Low glucose suspend may only lower it, but the loop runs the pump, as Nocturne counts
+    /// AAPS's low glucose suspend closed. Basal testing only suspends for a low, so Nocturne counts
+    /// it open, as it reads the dosing mode Trio reports to Nightscout.
+    static func closedLoop(_ mode: DosingMode) -> Bool {
+        switch mode {
+        case .closed,
+             .lowGlucoseSuspend:
+            return true
+        case .basalTesting,
+             .open:
+            return false
+        }
     }
 
     private static func double(_ value: Decimal?) -> Double? {

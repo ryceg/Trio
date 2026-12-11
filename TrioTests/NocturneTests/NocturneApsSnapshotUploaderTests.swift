@@ -23,6 +23,7 @@ import Testing
         deliverAt: Date = Date().addingTimeInterval(-60),
         enacted: Bool = false,
         setsTempBasal: Bool = true,
+        dosingMode: DosingMode? = .closed,
         iobForecast: [Int32]? = nil
     ) async throws -> UUID {
         let id = UUID()
@@ -46,6 +47,7 @@ import Testing
             row.rate = setsTempBasal ? NSDecimalNumber(value: 1.25) : nil
             row.duration = setsTempBasal ? NSDecimalNumber(value: 30) : nil
             row.smbToDeliver = NSDecimalNumber(value: 0.25)
+            row.dosingMode = dosingMode?.rawValue
             if let iobForecast {
                 let forecast = Forecast(context: context)
                 forecast.id = UUID()
@@ -171,6 +173,61 @@ import Testing
         #expect(snapshot.predictedIobJson == "[145,140,136]")
         #expect(snapshot.predictedDefaultJson == "[145,140,136]")
         #expect(snapshot.predictedStartTimestamp == deliverAt)
+    }
+
+    @Test(
+        "A determination says whether the loop was closed in the mode it was made in",
+        arguments: [
+            (DosingMode.closed, true),
+            (.lowGlucoseSuspend, true),
+            (.basalTesting, false),
+            (.open, false)
+        ]
+    ) func mapsClosedLoop(mode: DosingMode, closedLoop: Bool) async throws {
+        try await insertDetermination(dosingMode: mode)
+
+        let snapshot = try #require(try await uploader.pending().snapshots.first)
+
+        #expect(snapshot.closedLoop == closedLoop)
+    }
+
+    @Test("A determination made before Trio recorded its mode leaves closedLoop out") func leavesOutUnknownMode() async throws {
+        try await insertDetermination(dosingMode: nil)
+
+        let snapshot = try #require(try await uploader.pending().snapshots.first)
+
+        #expect(snapshot.closedLoop == nil)
+    }
+
+    @Test("A determination Trio stores carries the mode it was made in") func storesDosingMode() async throws {
+        // The storages resolve their own dependencies, so they come from the app's assemblies.
+        let resolver = Assembler([
+            StorageAssembly(),
+            ServiceAssembly(),
+            APSAssembly(),
+            NetworkAssembly(),
+            UIAssembly(),
+            SecurityAssembly(),
+            TestAssembly(testContext: stack.newTaskContext())
+        ]).resolver
+        let openAPS = OpenAPS(
+            storage: try #require(resolver.resolve(FileStorage.self)),
+            tddStorage: MockTDDStorage(),
+            glucoseStorage: try #require(resolver.resolve(GlucoseStorage.self)),
+            carbsStorage: try #require(resolver.resolve(CarbsStorage.self))
+        )
+        let determination = Determination(
+            id: nil, reason: "Eventual BG 132 >= 100", units: nil, insulinReq: nil, eventualBG: 132,
+            sensitivityRatio: nil, rate: nil, duration: nil, iob: 1.5, cob: 20, predictions: nil,
+            deliverAt: Date().addingTimeInterval(-60), carbsReq: nil, temp: nil, bg: 145, reservoir: nil, isf: nil,
+            timestamp: nil, tdd: nil, current_target: 100, minDelta: nil, expectedDelta: nil, minGuardBG: nil,
+            minPredBG: nil, threshold: nil, carbRatio: nil, received: nil
+        )
+
+        await openAPS.processDetermination(determination, dosingMode: .basalTesting, on: stack.newTaskContext())
+
+        let snapshot = try #require(try await uploader.pending().snapshots.first)
+        #expect(snapshot.closedLoop == false)
     }
 
     @Test("A determination marked uploaded is no longer pending") func markedDeterminationIsNotPending() async throws {

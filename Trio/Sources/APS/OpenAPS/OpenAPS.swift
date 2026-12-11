@@ -32,7 +32,7 @@ final class OpenAPS {
     }
 
     // Use the helper function for cleaner code
-    func processDetermination(_ determination: Determination, on context: NSManagedObjectContext) async {
+    func processDetermination(_ determination: Determination, dosingMode: DosingMode, on context: NSManagedObjectContext) async {
         await context.perform {
             let newOrefDetermination = OrefDetermination(context: context)
             newOrefDetermination.id = UUID()
@@ -40,6 +40,7 @@ final class OpenAPS {
             newOrefDetermination.currentTarget = self.decimalToNSDecimalNumber(determination.current_target)
             newOrefDetermination.eventualBG = determination.eventualBG.map(NSDecimalNumber.init)
             newOrefDetermination.deliverAt = determination.deliverAt
+            newOrefDetermination.dosingMode = dosingMode.rawValue
             newOrefDetermination.carbRatio = self.decimalToNSDecimalNumber(determination.carbRatio)
             newOrefDetermination.glucose = self.decimalToNSDecimalNumber(determination.bg)
             newOrefDetermination.reservoir = self.decimalToNSDecimalNumber(determination.reservoir)
@@ -352,7 +353,7 @@ final class OpenAPS {
                 storage.save(cobEntries, as: Monitor.cob)
 
                 // save to core data asynchronously
-                await processDetermination(determination, on: context)
+                await processDetermination(determination, dosingMode: dosingMode, on: context)
             }
 
             return determination
