@@ -65,10 +65,9 @@ extension NocturneTherapyProfiles {
 /// A profile deleted or renamed in Trio stays in Nocturne: deleting a profile there deletes
 /// its history too.
 ///
-/// Trio's profile switches are not uploaded as activations: Nocturne records an activation
-/// only as happening now, by the user, so it cannot hold a switch at the time Trio made it.
-/// Making the active profile the default keeps Nocturne's current profile right, though
-/// Nocturne then reads it as the default from when it was last uploaded.
+/// The active profile is also made the default, which keeps Nocturne's current profile right
+/// before Trio's first profile switch reaches it; from then on Nocturne reads the active profile
+/// from the switches, which `NocturneProfileSwitchUploader` sends with the time each was made.
 struct NocturneProfileUploader {
     static let uploadedFingerprintsKey = "NocturneProfileUploader.uploadedFingerprints"
     static let uploadedDefaultKey = "NocturneProfileUploader.uploadedDefault"

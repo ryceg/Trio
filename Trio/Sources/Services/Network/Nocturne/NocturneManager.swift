@@ -77,6 +77,7 @@ final class BaseNocturneManager: NocturneManager, Injectable {
     private let sensorStartUploader: NocturneSensorStartUploader
     private let cgmSensorStateUploader = NocturneCGMSensorStateUploader(defaults: .standard)
     private let profileUploader: NocturneProfileUploader
+    private let profileSwitchUploader: NocturneProfileSwitchUploader
 
     init(resolver: Resolver) {
         apsSnapshotUploader = NocturneApsSnapshotUploader(
@@ -95,6 +96,13 @@ final class BaseNocturneManager: NocturneManager, Injectable {
                 // being built while this manager is.
                 guard let profileManager = resolver.resolve(TherapyProfileManager.self) else { return nil }
                 return await NocturneTherapyProfiles.current(profileManager: profileManager, settingsManager: settingsManager)
+            },
+            defaults: .standard
+        )
+        profileSwitchUploader = NocturneProfileSwitchUploader(
+            makeContext: { CoreDataStack.shared.newTaskContext() },
+            activeProfileName: { [resolver] in
+                await resolver.resolve(TherapyProfileManager.self)?.loadedProfiles()?.activeProfileName
             },
             defaults: .standard
         )
@@ -224,7 +232,13 @@ final class BaseNocturneManager: NocturneManager, Injectable {
             (OverrideStored.self, .activeAdjustmentNotYetUploadedToNocturne, #keyPath(OverrideStored.date), .adjustments),
             (OverrideRunStored.self, .adjustmentRunsNotYetUploadedToNocturne, #keyPath(OverrideRunStored.startDate), .adjustments),
             (TempTargetStored.self, .activeAdjustmentNotYetUploadedToNocturne, #keyPath(TempTargetStored.date), .adjustments),
-            (TempTargetRunStored.self, .adjustmentRunsNotYetUploadedToNocturne, #keyPath(TempTargetRunStored.startDate), .adjustments)
+            (TempTargetRunStored.self, .adjustmentRunsNotYetUploadedToNocturne, #keyPath(TempTargetRunStored.startDate), .adjustments),
+            (
+                TherapyProfileSwitchStored.self,
+                .profileSwitchesNotYetUploadedToNocturne,
+                #keyPath(TherapyProfileSwitchStored.date),
+                .profileSwitches
+            )
         ]
         triggers = pendingRows.map { rows in
             NocturneUploadTrigger(
@@ -312,6 +326,9 @@ final class BaseNocturneManager: NocturneManager, Injectable {
             case .profiles:
                 let count = try await profileUploader.upload(to: site)
                 if count > 0 { info(.nocturne, "Uploaded \(count) therapy profiles to Nocturne") }
+            case .profileSwitches:
+                let count = try await profileSwitchUploader.upload(to: site)
+                if count > 0 { info(.nocturne, "Uploaded \(count) profile switches to Nocturne") }
             }
         } catch {
             warning(.nocturne, "Nocturne \(pipeline) upload failed", error: NocturneError(error))
