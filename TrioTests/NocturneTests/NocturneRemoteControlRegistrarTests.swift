@@ -67,9 +67,9 @@ import Testing
         #expect(limits.maxBasal == 2)
         #expect(limits.basalRates == [0.05, 0.1, 0.15])
         #expect(limits.basalMinimum == 0.05)
-        #expect(limits.sensitivity?.min == NSDecimalNumber(decimal: source.sensitivity.min).doubleValue)
-        #expect(limits.target?.max == NSDecimalNumber(decimal: source.target.max).doubleValue)
-        #expect(limits.carbRatio?.step == NSDecimalNumber(decimal: source.carbRatio.step).doubleValue)
+        #expect(limits.sensitivity?.min == Double(source.sensitivity.min.description))
+        #expect(limits.target?.max == Double(source.target.max.description))
+        #expect(limits.carbRatio?.step == Double(source.carbRatio.step.description))
         #expect(limits.maxSegments == source.maxSegments)
         #expect(limits.segmentSeconds == source.segmentSeconds)
 

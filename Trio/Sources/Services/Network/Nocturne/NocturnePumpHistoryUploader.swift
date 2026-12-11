@@ -42,8 +42,8 @@ extension PumpEventStored {
                 patientDeviceId: bolus.isExternal ? NocturneRecord.noRegisteredDevice : nil,
                 app: NocturneRecord.app,
                 dataSource: NocturneRecord.dataSource,
-                insulin: amount.doubleValue,
-                programmed: bolus.programmedAmount?.doubleValue,
+                insulin: NocturneRecord.double(amount),
+                programmed: bolus.programmedAmount.map(NocturneRecord.double),
                 bolusType: .normal,
                 // Nocturne records a bolus as manual unless told otherwise.
                 kind: bolus.isSMB ? .algorithm : .manual,
@@ -60,7 +60,7 @@ extension PumpEventStored {
                 app: NocturneRecord.app,
                 dataSource: NocturneRecord.dataSource,
                 syncIdentifier: id,
-                rate: rate.doubleValue,
+                rate: NocturneRecord.double(rate),
                 durationMinutes: Double(tempBasal.duration)
             ))
 
