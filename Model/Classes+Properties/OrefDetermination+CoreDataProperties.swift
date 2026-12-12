@@ -12,6 +12,8 @@ public extension OrefDetermination {
     @NSManaged var cob: Int16
     @NSManaged var currentTarget: NSDecimalNumber?
     @NSManaged var deliverAt: Date?
+    /// The `DosingMode` raw value the determination was made in; nil for one made before Trio recorded it.
+    @NSManaged var dosingMode: String?
     @NSManaged var duration: NSDecimalNumber?
     @NSManaged var enacted: Bool
     @NSManaged var eventualBG: NSDecimalNumber?
