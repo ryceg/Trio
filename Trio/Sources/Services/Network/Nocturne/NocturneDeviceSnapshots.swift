@@ -90,7 +90,7 @@ extension NocturneDeviceState.Pump {
             self.reservoir = nil
             reservoirDisplay = "50+ U"
         } else {
-            self.reservoir = reservoir.map { NSDecimalNumber(decimal: $0).doubleValue }
+            self.reservoir = reservoir.map(NocturneRecord.double)
             reservoirDisplay = nil
         }
         batteryPercent = status.pumpBatteryChargeRemaining.map { Int(($0 * 100).rounded()) }

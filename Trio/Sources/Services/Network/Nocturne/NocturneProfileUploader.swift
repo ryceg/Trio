@@ -278,6 +278,6 @@ struct NocturneProfileUploader {
     }
 
     private static func double(_ value: Decimal) -> Double {
-        NSDecimalNumber(decimal: value).doubleValue
+        NocturneRecord.double(value)
     }
 }

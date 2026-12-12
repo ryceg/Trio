@@ -169,7 +169,7 @@ struct NocturneApsSnapshotUploader {
     }
 
     private static func double(_ value: Decimal?) -> Double? {
-        value.map { NSDecimalNumber(decimal: $0).doubleValue }
+        value.map(NocturneRecord.double)
     }
 
     private static func jsonArray(_ values: [Int]?) -> String? {

@@ -373,7 +373,7 @@ struct NocturneAdjustmentUploader {
             metadata["reason"] = .string(name)
             metadata["reasonDisplay"] = .string(name)
         }
-        if let target = target?.doubleValue, target > 0 {
+        if let target = target.map(NocturneRecord.double), target > 0 {
             metadata["targetTop"] = .double(target)
             metadata["targetBottom"] = .double(target)
         }
@@ -391,7 +391,7 @@ struct NocturneAdjustmentUploader {
         if let name {
             metadata["reason"] = .string(name)
         }
-        if let target = target?.doubleValue, target > 0 {
+        if let target = target.map(NocturneRecord.double), target > 0 {
             metadata["targetTop"] = .double(target)
             metadata["targetBottom"] = .double(target)
             metadata["units"] = .string("mg/dl")
