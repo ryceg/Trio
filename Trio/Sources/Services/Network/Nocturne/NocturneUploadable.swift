@@ -13,6 +13,7 @@ extension OverrideStored: NocturneUploadable {}
 extension OverrideRunStored: NocturneUploadable {}
 extension TempTargetStored: NocturneUploadable {}
 extension TempTargetRunStored: NocturneUploadable {}
+extension TherapyProfileSwitchStored: NocturneUploadable {}
 
 enum NocturneUploadMarker {
     /// Marks the rows uploaded. Skips rows deleted since they were read, and rows for which

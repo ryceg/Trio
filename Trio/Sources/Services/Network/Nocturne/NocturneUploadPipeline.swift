@@ -9,4 +9,5 @@ enum NocturneUploadPipeline: CaseIterable, Sendable {
     case sensorStarts
     case cgmSensorStates
     case profiles
+    case profileSwitches
 }

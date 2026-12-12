@@ -7,6 +7,7 @@ public extension TherapyProfileSwitchStored {
     }
 
     @NSManaged var date: Date?
+    @NSManaged var isUploadedToNocturne: Bool
     @NSManaged var isUploadedToNS: Bool
     @NSManaged var name: String?
     @NSManaged var trigger: String?

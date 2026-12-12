@@ -326,6 +326,7 @@
     </entity>
     <entity name="TherapyProfileSwitchStored" representedClassName="TherapyProfileSwitchStored" syncable="YES">
         <attribute name="date" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="isUploadedToNocturne" optional="YES" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
         <attribute name="isUploadedToNS" optional="YES" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
         <attribute name="name" optional="YES" attributeType="String"/>
         <attribute name="trigger" optional="YES" attributeType="String"/>
