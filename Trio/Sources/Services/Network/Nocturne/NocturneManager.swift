@@ -60,6 +60,9 @@ final class BaseNocturneManager: NocturneManager, Injectable {
     @Injected() private var reachabilityManager: ReachabilityManager!
     @Injected() private var apsManager: APSManager!
     @Injected() private var pumpStatusStorage: PumpStatusStorage!
+    @Injected() private var settingsManager: SettingsManager!
+    @Injected() private var therapyProfileStorage: TherapyProfileStorage!
+    @Injected() private var overrideStorage: OverrideStorage!
 
     private var uploadSerializer: UploadSerializer<NocturneUploadPipeline>!
     private var subscriptions = Set<AnyCancellable>()
@@ -78,6 +81,7 @@ final class BaseNocturneManager: NocturneManager, Injectable {
     private let cgmSensorStateUploader = NocturneCGMSensorStateUploader(defaults: .standard)
     private let profileUploader: NocturneProfileUploader
     private let profileSwitchUploader: NocturneProfileSwitchUploader
+    private let remoteControlRegistrar = NocturneRemoteControlRegistrar(defaults: .standard)
 
     init(resolver: Resolver) {
         apsSnapshotUploader = NocturneApsSnapshotUploader(
@@ -279,6 +283,16 @@ final class BaseNocturneManager: NocturneManager, Injectable {
         )
     }
 
+    /// The fields as the Nightscout profile upload reads them.
+    private func currentRemoteControlFields() async throws -> TrioRemoteControlFields {
+        try await TrioRemoteControlFields.current(
+            units: settingsManager.settings.units,
+            basalLimits: TherapyBasalLimits(pumpManager: apsManager.pumpManager, maxBasal: settingsManager.pumpSettings.maxBasal),
+            scheduledSwitches: therapyProfileStorage.fetchProfiles().scheduledSwitches,
+            overridesStorage: overrideStorage
+        )
+    }
+
     /// Runs inside the serializer, one run per pipeline at a time.
     private func performUpload(for pipeline: NocturneUploadPipeline) async {
         guard let site else { return }
@@ -329,6 +343,10 @@ final class BaseNocturneManager: NocturneManager, Injectable {
             case .profileSwitches:
                 let count = try await profileSwitchUploader.upload(to: site)
                 if count > 0 { info(.nocturne, "Uploaded \(count) profile switches to Nocturne") }
+            case .remoteControl:
+                if try await remoteControlRegistrar.upload(currentRemoteControlFields(), to: site) {
+                    info(.nocturne, "Registered for remote control with Nocturne")
+                }
             }
         } catch {
             warning(.nocturne, "Nocturne \(pipeline) upload failed", error: NocturneError(error))
