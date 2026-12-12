@@ -1691,7 +1691,7 @@
 			repositoryURL = "https://github.com/nightscout/nocturne-swift";
 			requirement = {
 				kind = exactVersion;
-				version = 0.4.0;
+				version = 0.4.1;
 			};
 		};
 		3811DE0E25C9D37700A708ED /* XCRemoteSwiftPackageReference "Swinject" */ = {

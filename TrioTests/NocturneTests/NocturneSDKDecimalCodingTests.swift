@@ -4,6 +4,9 @@ import Testing
 
 @testable import Trio
 
+/// NocturneSDK once extended the keyed coding containers with public overloads that coded a
+/// Decimal as a string, which took over the synthesized conformances of all of Trio's types. Its
+/// overloads are internal now; these keep Trio's own coding of Decimals as JSON numbers in view.
 @Suite("NocturneSDK Decimal Coding Tests") struct NocturneSDKDecimalCodingTests {
     private struct Dose: Codable, Equatable {
         let amount: Decimal
