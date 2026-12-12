@@ -6,6 +6,9 @@ public extension TempBasalStored {
         NSFetchRequest<TempBasalStored>(entityName: "TempBasalStored")
     }
 
+    /// Whether the pump reports the temp basal as set automatically, as `DoseEntry.automatic`;
+    /// nil when it has not said, or for a row stored before Trio kept it.
+    @NSManaged var automatic: NSNumber?
     @NSManaged var deliveredUnits: NSDecimalNumber?
     @NSManaged var duration: Int16
     @NSManaged var endDate: Date?

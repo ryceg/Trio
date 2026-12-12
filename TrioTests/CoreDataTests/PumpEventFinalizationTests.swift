@@ -81,7 +81,8 @@ import Testing
         rate: Double,
         deliveredUnits: Double? = nil,
         syncIdentifier: String?,
-        isMutable: Bool
+        isMutable: Bool,
+        automatic: Bool? = true
     ) -> LoopKit.NewPumpEvent {
         LoopKit.NewPumpEvent(
             date: start,
@@ -97,7 +98,7 @@ import Testing
                 syncIdentifier: syncIdentifier,
                 scheduledBasalRate: nil,
                 insulinType: .lyumjev,
-                automatic: true,
+                automatic: automatic,
                 manuallyEntered: false,
                 isMutable: isMutable
             ),
@@ -251,6 +252,62 @@ import Testing
 
         let events = try await fetchAllEvents()
         #expect(events.first?.isUploadedToNocturne == false, "A changed record must re-upload so Nocturne updates it")
+    }
+
+    @Test(
+        "A temp basal keeps whether the pump reports it set automatically",
+        arguments: [true, false, nil] as [Bool?]
+    ) func testTempBasalKeepsAutomatic(automatic: Bool?) async throws {
+        let start = Date().addingTimeInterval(-20.minutes.timeInterval)
+
+        try await storage.storePumpEvents(
+            [tempBasalEvent(
+                start: start,
+                end: start.addingTimeInterval(30.minutes.timeInterval),
+                rate: 1.0,
+                syncIdentifier: "tbr-automatic",
+                isMutable: false,
+                automatic: automatic
+            )],
+            replacePendingEvents: false
+        )
+
+        let stored = try await testContext.perform {
+            try testContext.fetch(PumpEventStored.fetchRequest()).first?.tempBasal?.automatic?.boolValue
+        }
+        #expect(stored == automatic)
+    }
+
+    @Test("Revising who set an uploaded temp basal resets the Nocturne upload flag") func testOriginRevisionResetsNocturneFlag(
+    ) async throws {
+        let start = Date().addingTimeInterval(-20.minutes.timeInterval)
+        let end = start.addingTimeInterval(30.minutes.timeInterval)
+
+        try await storage.storePumpEvents(
+            [tempBasalEvent(start: start, end: end, rate: 1.0, syncIdentifier: "tbr-revised", isMutable: true, automatic: nil)],
+            replacePendingEvents: false
+        )
+        try await testContext.perform {
+            let rows = try testContext.fetch(PumpEventStored.fetchRequest())
+            rows.forEach { $0.isUploadedToNocturne = true }
+            try testContext.save()
+        }
+        try await storage.storePumpEvents(
+            [tempBasalEvent(start: start, end: end, rate: 1.0, syncIdentifier: "tbr-revised", isMutable: true, automatic: true)],
+            replacePendingEvents: false
+        )
+
+        var events = try await fetchAllEvents()
+        #expect(events.first?.tempBasal?.automatic?.boolValue == true)
+        #expect(events.first?.isUploadedToNocturne == false, "Nocturne must learn the origin the pump now reports")
+
+        // A revision that does not say keeps what the pump said before.
+        try await storage.storePumpEvents(
+            [tempBasalEvent(start: start, end: end, rate: 1.0, syncIdentifier: "tbr-revised", isMutable: false, automatic: nil)],
+            replacePendingEvents: false
+        )
+        events = try await fetchAllEvents()
+        #expect(events.first?.tempBasal?.automatic?.boolValue == true)
     }
 
     @Test("Finalizing an uploaded bolus without changes keeps the Nocturne upload flag") func testUnchangedFinalizationKeepsNocturneFlag(

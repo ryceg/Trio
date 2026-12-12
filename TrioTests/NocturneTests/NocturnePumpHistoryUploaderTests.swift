@@ -57,13 +57,15 @@ import Testing
     @discardableResult private func insertTempBasal(
         rate: Decimal,
         duration: Int16,
-        isScheduledBasal: Bool = false
+        isScheduledBasal: Bool = false,
+        automatic: Bool? = nil
     ) async throws -> String {
         try await insertEvent(.tempBasal) { event, context in
             let tempBasal = TempBasalStored(context: context)
             tempBasal.rate = rate as NSDecimalNumber
             tempBasal.duration = duration
             tempBasal.isScheduledBasal = isScheduledBasal
+            tempBasal.automatic = automatic.map(NSNumber.init(value:))
             tempBasal.pumpEvent = event
         }
     }
@@ -124,6 +126,17 @@ import Testing
         #expect(tempBasal.rate == 1.25)
         #expect(tempBasal.durationMinutes == 30)
         #expect(tempBasal.origin == nil)
+    }
+
+    @Test(
+        "A temp basal is the algorithm's when the pump says it was automatic, and otherwise states no origin",
+        arguments: [(true, TempBasalOrigin.algorithm), (false, nil)] as [(Bool, TempBasalOrigin?)]
+    ) func mapsTempBasalOrigin(automatic: Bool, origin: TempBasalOrigin?) async throws {
+        try await insertTempBasal(rate: 1.25, duration: 30, automatic: automatic)
+
+        let tempBasal = try #require(try await uploader.pending().tempBasals.first)
+
+        #expect(tempBasal.origin == origin)
     }
 
     @Test("A scheduled basal report is not pending") func scheduledBasalIsNotPending() async throws {

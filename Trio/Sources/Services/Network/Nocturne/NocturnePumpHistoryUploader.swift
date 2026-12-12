@@ -53,7 +53,6 @@ extension PumpEventStored {
 
         case .tempBasal:
             guard let tempBasal, !tempBasal.isScheduledBasal, let rate = tempBasal.rate else { return nil }
-            // No origin: Nocturne reads a temp basal from Trio as set by the algorithm.
             return .tempBasal(CreateTempBasalRequest(
                 timestamp: timestamp,
                 utcOffset: utcOffset,
@@ -61,7 +60,13 @@ extension PumpEventStored {
                 dataSource: NocturneRecord.dataSource,
                 syncIdentifier: id,
                 rate: NocturneRecord.double(rate),
-                durationMinutes: Double(tempBasal.duration)
+                durationMinutes: Double(tempBasal.duration),
+                // Set by the algorithm when the pump says so. Otherwise no origin: Nocturne takes a temp
+                // basal from Trio as the algorithm's until the loop's snapshots confirm or overturn it,
+                // which a stated origin would stop. Not automatic is no statement it was manual:
+                // MinimedKit reports every temp basal it reads from pump history that way until it
+                // matches one Trio set.
+                origin: tempBasal.automatic?.boolValue == true ? .algorithm : nil
             ))
 
         case .pumpSuspend: return deviceEvent(.pumpSuspend)

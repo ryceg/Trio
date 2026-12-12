@@ -185,6 +185,7 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
                     newTempBasal.deliveredUnits = dose.deliveredUnits.map { Decimal($0) as NSDecimalNumber }
                     newTempBasal.tempType = TempType.absolute.rawValue
                     newTempBasal.isScheduledBasal = isScheduledBasal
+                    newTempBasal.automatic = dose.automatic.map(NSNumber.init(value:))
 
                 case .pumpAlarm:
                     newPumpEvent.note = event.title
@@ -308,6 +309,8 @@ final class BasePumpHistoryStorage: PumpHistoryStorage, Injectable {
             tempBasal.startDate = span.start
             tempBasal.endDate = span.end
             tempBasal.deliveredUnits = dose.deliveredUnits.map { Decimal($0) as NSDecimalNumber }
+            // A revision that does not say keeps what an earlier report said.
+            tempBasal.automatic = dose.automatic.map(NSNumber.init(value:)) ?? tempBasal.automatic
             event.isMutable = dose.isMutable
             if event.isUploadedToNS, tempBasal.rate != previousRate || tempBasal.duration != previousDuration {
                 event.isUploadedToNS = false
