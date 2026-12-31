@@ -147,7 +147,7 @@ final class BaseNocturneManager: NocturneManager, Injectable {
 
     func deleteBolus(withSyncIdentifier id: String) {
         delete("bolus", after: .pumpHistory) { site in
-            try await NocturnePumpHistoryUploader.deleteBolus(withSyncIdentifier: id, from: site)
+            try await NocturnePumpHistoryUploader.deleteBolus(withSyncIdentifier: id, using: site.apiConfiguration)
         }
     }
 
@@ -159,13 +159,23 @@ final class BaseNocturneManager: NocturneManager, Injectable {
 
     func deleteWithdrawnPumpEvents(_ events: [WithdrawnPumpEvent]) {
         delete("\(events.count) withdrawn pump events", after: .pumpHistory) { site in
+            let configuration = site.apiConfiguration
             var firstError: Error?
+            var unconfirmedBolus = false
             for event in events {
                 do {
-                    try await NocturnePumpHistoryUploader.delete(event, from: site)
+                    let result = try await NocturnePumpHistoryUploader.delete(event, using: configuration)
+                    if result == .unconfirmedBolus { unconfirmedBolus = true }
                 } catch {
                     firstError = firstError ?? error
                 }
+            }
+            if unconfirmedBolus {
+                warning(
+                    .nocturne,
+                    "Nocturne did not confirm a bolus withdrawal (404). The bolus may already be absent. " +
+                        "Withdrawing only Trio's copy requires Nocturne 0.5.0 or later."
+                )
             }
             if let firstError { throw firstError }
         }
@@ -209,7 +219,7 @@ final class BaseNocturneManager: NocturneManager, Injectable {
             await uploadSerializer.run(pipeline)
             do {
                 try await operation(site)
-                debug(.nocturne, "Deleted \(record) from Nocturne")
+                debug(.nocturne, "Finished the Nocturne delete request for \(record)")
             } catch {
                 warning(.nocturne, "Deleting \(record) from Nocturne failed", error: NocturneError(error))
             }

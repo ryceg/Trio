@@ -159,8 +159,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/nightscout/nocturne-swift",
       "state" : {
-        "revision" : "5fdd42faaa9f518a9fadc898051733aa3f2f61f5",
-        "version" : "0.4.1"
+        "revision" : "b3eca3cb0102d217d775ecbf761225f8a0e3f416",
+        "version" : "0.5.0"
       }
     },
     {

@@ -174,25 +174,41 @@ struct NocturnePumpHistoryUploader {
 
     /// Deletes the bolus uploaded for the pump event with this identifier. A record Nocturne
     /// does not hold counts as deleted.
-    static func deleteBolus(withSyncIdentifier id: String, from site: NocturneSite) async throws {
+    static func deleteBolus(withSyncIdentifier id: String, using configuration: NocturneSDKAPIConfiguration) async throws {
         try await NocturneDeletion.ignoringNotFound {
             try await BolusAPI.bolusDeleteBySyncIdentifier(
                 dataSource: NocturneRecord.dataSource,
                 syncIdentifier: id,
-                apiConfiguration: site.apiConfiguration
+                apiConfiguration: configuration
             )
         }
     }
 
-    /// Deletes the record uploaded for a pump event the pump withdrew, if Nocturne holds one.
-    static func delete(_ event: WithdrawnPumpEvent, from site: NocturneSite) async throws {
-        let configuration = site.apiConfiguration
+    enum WithdrawalResult {
+        case complete
+        case unconfirmedBolus
+    }
+
+    /// A 404 can mean the bolus is already absent or the server lacks the withdrawal route.
+    /// Never retry a pump withdrawal as a deletion of every source's copy.
+    static func delete(
+        _ event: WithdrawnPumpEvent,
+        using configuration: NocturneSDKAPIConfiguration
+    ) async throws -> WithdrawalResult {
         let dataSource = NocturneRecord.dataSource
         switch event.type {
         case .bolus:
-            try await deleteBolus(withSyncIdentifier: event.id, from: site)
+            do {
+                try await BolusAPI.bolusWithdrawBySyncIdentifier(
+                    dataSource: dataSource,
+                    syncIdentifier: event.id,
+                    apiConfiguration: configuration
+                )
+            } catch where NocturneError(error) == .notFound {
+                return .unconfirmedBolus
+            }
         case .tempBasal:
-            try await deleteTempBasal(withSyncIdentifier: event.id, at: event.timestamp, from: site)
+            try await deleteTempBasal(withSyncIdentifier: event.id, at: event.timestamp, using: configuration)
         case .pumpSuspend,
              .pumpResume,
              .rewind,
@@ -216,16 +232,16 @@ struct NocturnePumpHistoryUploader {
         default:
             break
         }
+        return .complete
     }
 
     /// Nocturne deletes temp basals only by its own id.
     private static func deleteTempBasal(
         withSyncIdentifier id: String,
         at timestamp: Date?,
-        from site: NocturneSite
+        using configuration: NocturneSDKAPIConfiguration
     ) async throws {
         guard let timestamp else { return }
-        let configuration = site.apiConfiguration
         try await NocturneDeletion.delete(
             syncIdentifier: id,
             near: timestamp,
