@@ -100,10 +100,11 @@ struct NocturnePumpHistoryUploader {
     struct Pending {
         var boluses: [CreateBolusRequest] = []
         var tempBasals: [CreateTempBasalRequest] = []
+        var invalidTempBasalCount = 0
         var deviceEvents: [UpsertDeviceEventRequest] = []
         var notes: [UpsertNoteRequest] = []
-        /// Every pending row, including any Nocturne has no record for, which is marked
-        /// uploaded with the rest so it is not read again.
+        /// Rows to mark uploaded, including events with no Nocturne record. Invalid temp
+        /// basals stay out of this list so a corrected value can upload later.
         var objectIDs: [NSManagedObjectID] = []
         /// The record read for each pending row that has one.
         var records: [NSManagedObjectID: NocturnePumpRecord] = [:]
@@ -122,16 +123,22 @@ struct NocturnePumpHistoryUploader {
 
             var pending = Pending()
             for row in try context.fetch(request) {
-                pending.objectIDs.append(row.objectID)
                 let record = row.nocturneRecord
-                pending.records[row.objectID] = record
                 switch record {
                 case let .bolus(bolus): pending.boluses.append(bolus)
-                case let .tempBasal(tempBasal): pending.tempBasals.append(tempBasal)
+                case let .tempBasal(tempBasal):
+                    // Nocturne rejects the whole batch for a negative rate or duration.
+                    guard (tempBasal.rate ?? 0) >= 0, (tempBasal.durationMinutes ?? 0) >= 0 else {
+                        pending.invalidTempBasalCount += 1
+                        continue
+                    }
+                    pending.tempBasals.append(tempBasal)
                 case let .deviceEvent(deviceEvent): pending.deviceEvents.append(deviceEvent)
                 case let .note(note): pending.notes.append(note)
                 case nil: break
                 }
+                pending.objectIDs.append(row.objectID)
+                pending.records[row.objectID] = record
             }
             return pending
         }
@@ -140,6 +147,9 @@ struct NocturnePumpHistoryUploader {
     /// - Returns: The number of records uploaded.
     func upload(to site: NocturneSite) async throws -> Int {
         let pending = try await pending()
+        if pending.invalidTempBasalCount > 0 {
+            debug(.nocturne, "Skipped \(pending.invalidTempBasalCount) temp basals with a negative rate or duration")
+        }
         guard !pending.objectIDs.isEmpty else { return 0 }
 
         let configuration = site.apiConfiguration

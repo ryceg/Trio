@@ -145,6 +145,17 @@ import Testing
         #expect(try await uploader.pending().objectIDs.isEmpty)
     }
 
+    @Test("Invalid temp basals stay unmarked and a cancellation still uploads") func skipsInvalidTempBasals() async throws {
+        try await insertTempBasal(rate: -1, duration: 30)
+        try await insertTempBasal(rate: 1, duration: -5)
+        let cancellation = try await insertTempBasal(rate: 0, duration: 0)
+
+        let pending = try await uploader.pending()
+
+        #expect(pending.tempBasals.map(\.syncIdentifier) == [cancellation])
+        #expect(pending.objectIDs.count == 1)
+    }
+
     @Test("Pump events become device events") func mapsDeviceEvents() async throws {
         let expected: [(EventType, DeviceEventType)] = [
             (.pumpSuspend, .pumpSuspend),
