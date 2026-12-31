@@ -20,7 +20,11 @@ struct NocturneGlucoseUploader {
         context.name = "NocturneGlucoseUploader.pending"
         return try await context.perform {
             let request: NSFetchRequest<GlucoseStored> = GlucoseStored.fetchRequest()
-            request.predicate = NSPredicate.glucoseNotYetUploadedToNocturne
+            // The observer keeps its predicate, so set the moving cutoff only on this fetch.
+            request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                NSPredicate.glucoseNotYetUploadedToNocturne,
+                NSPredicate(format: "date <= %@", Date.glucoseFutureLimit as NSDate)
+            ])
             request.sortDescriptors = [NSSortDescriptor(keyPath: \GlucoseStored.date, ascending: true)]
 
             var pending = Pending()

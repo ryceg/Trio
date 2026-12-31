@@ -22,6 +22,11 @@ extension Date {
         Calendar.current.date(byAdding: .minute, value: -30, to: Date())!
     }
 
+    /// Glucose dated after this is treated as corrupt. The 5-minute margin allows for clock drift.
+    static var glucoseFutureLimit: Date {
+        Date().addingTimeInterval(5 * 60)
+    }
+
     static var twentyMinutesAgo: Date {
         Calendar.current.date(byAdding: .minute, value: -20, to: Date())!
     }

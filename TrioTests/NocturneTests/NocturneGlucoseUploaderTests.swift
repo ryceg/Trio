@@ -110,6 +110,19 @@ import Testing
         #expect(try await uploader.pending().objectIDs.isEmpty)
     }
 
+    @Test("A future reading stays out of the batch and its upload markers") func defersFutureReading() async throws {
+        let now = Date()
+        try await insertGlucose(95, at: now, isManual: true)
+        try await insertGlucose(120, at: now.addingTimeInterval(4 * 60))
+        try await insertGlucose(130, at: now.addingTimeInterval(6 * 60))
+
+        let pending = try await uploader.pending()
+
+        #expect(pending.sensorGlucose.map(\.mgdl) == [120])
+        #expect(pending.bgChecks.map(\.glucose) == [95])
+        #expect(pending.objectIDs.count == 2)
+    }
+
     @Test("A reading without an identifier is pending but becomes no record") func readingWithoutIdentifier() async throws {
         try await insertGlucose(120, at: Date(), id: nil)
 
