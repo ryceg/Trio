@@ -27,5 +27,9 @@ import Testing
         )
 
         #expect(note.text?.count == NocturneNote.lengthLimit)
+
+        let prefix = String(repeating: "a", count: NocturneNote.lengthLimit - 1)
+        let over = NocturneNote.request(text: prefix + "\u{1F4E1}", at: Date(), syncIdentifier: "note-2")
+        #expect(over.text == prefix)
     }
 }

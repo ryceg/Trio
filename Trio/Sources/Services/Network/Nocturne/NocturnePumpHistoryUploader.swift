@@ -82,7 +82,7 @@ extension PumpEventStored {
                 utcOffset: utcOffset,
                 app: NocturneRecord.app,
                 dataSource: NocturneRecord.dataSource,
-                text: note.map { "Pump alarm: \($0)" } ?? "Pump alarm",
+                text: NocturneNote.limitedText(note.map { "Pump alarm: \($0)" } ?? "Pump alarm"),
                 isAnnouncement: true,
                 syncIdentifier: id
             ))

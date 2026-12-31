@@ -3,8 +3,17 @@ import NocturneSDK
 
 /// The notes Trio writes to Nocturne, which are the "Note" treatments it writes to Nightscout.
 enum NocturneNote {
-    /// The longest note Nocturne accepts.
+    /// Nocturne measures note length in UTF-16 code units.
     static let lengthLimit = 10000
+
+    /// Keep the longest prefix that fits without splitting a character.
+    static func limitedText(_ text: String) -> String {
+        var length = 0
+        return String(text.prefix { character in
+            length += character.utf16.count
+            return length <= lengthLimit
+        })
+    }
 
     /// A note with `text`, cut to `lengthLimit`, at `date`.
     static func request(text: String, at date: Date, syncIdentifier: String) -> UpsertNoteRequest {
@@ -13,7 +22,7 @@ enum NocturneNote {
             utcOffset: NocturneRecord.utcOffset(at: date),
             app: NocturneRecord.app,
             dataSource: NocturneRecord.dataSource,
-            text: String(text.prefix(lengthLimit)),
+            text: limitedText(text),
             eventType: PumpEventStored.EventType.nsNote.rawValue,
             syncIdentifier: syncIdentifier
         )

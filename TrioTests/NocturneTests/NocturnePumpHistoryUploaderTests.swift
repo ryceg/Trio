@@ -166,12 +166,15 @@ import Testing
         }
     }
 
-    @Test("A pump alarm becomes an announcement") func mapsPumpAlarm() async throws {
-        try await insertEvent(.pumpAlarm, note: "Occlusion")
+    @Test("A pump alarm becomes an announcement within the note limit") func mapsPumpAlarm() async throws {
+        let symbol = "\u{1F4E1}"
+        let alarm = String(repeating: symbol, count: NocturneNote.lengthLimit / symbol.utf16.count)
+        try await insertEvent(.pumpAlarm, note: alarm)
 
         let note = try #require(try await uploader.pending().notes.first)
 
-        #expect(note.text == "Pump alarm: Occlusion")
+        #expect(note.text?.hasPrefix("Pump alarm: \(symbol)") == true)
+        #expect(note.text?.utf16.count == NocturneNote.lengthLimit)
         #expect(note.isAnnouncement == true)
     }
 

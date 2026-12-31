@@ -57,7 +57,7 @@ struct NocturneSensorStartUploader {
 
     static func deviceEvent(from sensorStart: NightscoutTreatment) -> UpsertDeviceEventRequest? {
         guard let date = sensorStart.createdAt else { return nil }
-        let notes = sensorStart.notes.flatMap { $0.isEmpty ? nil : $0 }
+        let notes = sensorStart.notes.flatMap { $0.isEmpty ? nil : NocturneNote.limitedText($0) }
         return UpsertDeviceEventRequest(
             timestamp: date,
             utcOffset: NocturneRecord.utcOffset(at: date),
